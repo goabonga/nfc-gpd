@@ -11,6 +11,7 @@ import select
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import time
 import unittest
@@ -19,12 +20,23 @@ BINARY = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else "build/nfc"
 
 
 class UiTests(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+
+    def configure(self, text):
+        folder = os.path.join(self.home.name, "nfc-gpd")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "config.toml"), "w") as f:
+            f.write(text)
+
     def spawn(self, rows=24, columns=80, locale="C.UTF-8", args=(), env=None):
         extra = env or {}
         pid, master = pty.fork()
         if pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
-            env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale)
+            env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
+                       XDG_CONFIG_HOME=self.home.name)
             env.pop("NO_COLOR", None)
             env.pop("CTUI_ASCII", None)
             env.update(extra)
@@ -158,6 +170,24 @@ class UiTests(unittest.TestCase):
         pid, master = self.open_help()
         click = f"\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m".encode()
         self.close_and_quit(pid, master, click)
+
+    def test_the_configuration_binds_the_shortcuts(self):
+        self.configure('[keybindings]\nquit = "x"\nhelp = "h"\n')
+        pid, master = self.spawn()
+        self.read_until(master, b"nfc-gpd")
+        os.write(master, b"h")
+        self.read_until(master, b"shortcuts")
+        os.write(master, b"h")
+        os.write(master, b"q")
+        self.assertTrue(self.still_running(pid, master))
+        os.write(master, b"x")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_an_invalid_configuration_stops_before_the_interface(self):
+        self.configure("[colours]\n")
+        pid, master = self.spawn()
+        self.read_until(master, b"colours: unknown configuration table")
+        self.assertEqual(self.wait_exit(pid, master), 1)
 
 
 if __name__ == "__main__":

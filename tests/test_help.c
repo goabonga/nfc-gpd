@@ -104,6 +104,27 @@ static void test_other_clicks_and_wheel_keep_it_open(void)
 	CHECK(help.open);
 }
 
+static void test_bound_shortcuts(void)
+{
+	nfc_gpd_config config;
+	nfc_gpd_help help;
+
+	nfc_gpd_config_default(&config);
+	config.bindings[NFC_GPD_ACT_HELP] =
+	    (nfc_gpd_binding){.keys = {'h'}, .count = 1, .label = "h"};
+	nfc_gpd_help_bind(&config);
+	nfc_gpd_help_open(&help);
+	CHECK(strcmp(help.view.groups[0].entries[0].keys, "h") == 0);
+	CHECK(strcmp(help.view.groups[0].entries[2].keys, "q / Ctrl+Q") == 0);
+	nfc_gpd_help_key(&help, KEY_F(1), LINES_, COLS_);
+	CHECK(help.open);
+	nfc_gpd_help_key(&help, 'h', LINES_, COLS_);
+	CHECK(!help.open);
+	nfc_gpd_help_bind(NULL);
+	nfc_gpd_help_open(&help);
+	CHECK(strcmp(help.view.groups[0].entries[0].keys, "F1 / ?") == 0);
+}
+
 static void test_closed_dialog_ignores_events(void)
 {
 	nfc_gpd_help help = {0};
@@ -129,6 +150,7 @@ int main(int argc, char **argv)
 	test_scrolling_keys_keep_it_open();
 	test_close_button();
 	test_other_clicks_and_wheel_keep_it_open();
+	test_bound_shortcuts();
 	test_closed_dialog_ignores_events();
 	if (failures) {
 		fprintf(stderr, "%d check(s) failed\n", failures);
