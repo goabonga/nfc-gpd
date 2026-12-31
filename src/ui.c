@@ -86,6 +86,15 @@ static void fetch(app *a)
 	nfc_gpd_tagview_sync(&a->view, &a->snapshot);
 }
 
+/* Asks the daemon to forget the tags that left, for every program that
+ * asks it, then shows what is left. */
+static void forget(app *a)
+{
+	a->error = nfc_gpd_client_forget(a->socket);
+	if (!a->error)
+		fetch(a);
+}
+
 /* The brand on green and its divider into the bar. */
 static void draw_brand(const char *icon)
 {
@@ -330,6 +339,8 @@ static void key(app *a, int key)
 	else if (action == NFC_GPD_ACT_DETAIL && tags_shown(a))
 		nfc_gpd_tagview_open(&a->view,
 				     nfc_gpd_tagpage_selected(&a->page));
+	else if (action == NFC_GPD_ACT_FORGET)
+		forget(a);
 	else if (action == NFC_GPD_ACT_MEMORY &&
 		 (a->view.open ||
 		  (tags_shown(a) &&

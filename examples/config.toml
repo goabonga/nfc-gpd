@@ -4,6 +4,7 @@ help = ["F1", "?"]
 quit = ["q", "Ctrl+Q"]
 detail = ["Enter"]
 memory = ["m"]
+forget = ["Delete"]
 
 # xterm-256 indexes (-1 = terminal default), names or #RRGGBB strings
 [theme]
