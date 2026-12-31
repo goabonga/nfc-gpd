@@ -48,6 +48,18 @@ is not set. It shows:
 A tag that comes is selected as long as the latest one was; the selection
 otherwise stays on its tag.
 
+`Enter` shows all of the selected tag, and follows it while it is shown:
+
+- its type, its UID, its technology, the answer to reset the reader made for
+  it, its reader, when it came and when it left;
+- how its reading went, the bytes read from its memory, the room it has for
+  an NDEF message and whether that message can be replaced;
+- the records of its NDEF message: the language and the text of a text
+  record, the URI of a URI record, and for any other record its type, the
+  size of its payload and its first bytes.
+
+`Enter` or `Esc` goes back to the tags.
+
 When the daemon does not answer, nfc says why and what to do: start the
 service, or join the group `nfc-gpd`. When the daemon stops, nfc keeps
 showing what it last said. It also says when there is no reader, and when
@@ -163,13 +175,15 @@ why the daemon cannot look for them.
 | `F1`, `?` | show the keyboard shortcuts |
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
-| `Up`, `Down`, `k`, `j` | select a tag |
-| `PageUp`, `PageDown`, `Home`, `End` | move the selection faster |
+| `Enter` | show all of the selected tag, or go back to the tags |
+| `Esc` | go back to the tags |
+| `Up`, `Down`, `k`, `j` | select a tag, or scroll the tag shown |
+| `PageUp`, `PageDown`, `Home`, `End` | move faster |
 
-The keys of the first three rows can be changed in the
-[configuration](#configuration); those that move the selection cannot.
+The keys of the actions `help`, `quit` and `detail` can be changed in the
+[configuration](#configuration); `Esc` and the keys that move cannot.
 
-A click selects a tag, and the wheel scrolls the tags.
+A click selects a tag, and the wheel scrolls the tags or the tag shown.
 
 ## Configuration
 
@@ -183,7 +197,7 @@ nfc --dump-config > ~/.config/nfc-gpd/config.toml   # start from the defaults
 nfc --check-config                                  # validate the file
 ```
 
-`[keybindings]` binds each action (`help`, `quit`) to a shortcut or to a list
+`[keybindings]` binds each action (`help`, `quit`, `detail`) to a shortcut or to a list
 of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
 to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
 `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an
