@@ -55,6 +55,7 @@ test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/nfc ## 
 	$(BUILD)/test_cli
 	$(BUILD)/test_config
 	$(BUILD)/test_help
+	$(BUILD)/nfc --dump-config | cmp - examples/config.toml
 	$(PYTHON) tests/test_ui.py $(BUILD)/nfc
 	sh tests/test-install.sh
 
