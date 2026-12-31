@@ -2,13 +2,19 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
-"""Drive the nfc-gpd interface in a pseudo-terminal: python3 test_ui.py BINARY."""
+"""Drive the nfc-gpd interface in a pseudo-terminal: python3 test_ui.py BINARY.
+
+The interface is given the socket of a daemon the test starts on a feed, a
+file that stands in for the readers and their tags: neither the daemon nor
+the PC/SC service of the machine is ever reached.
+"""
 
 import fcntl
 import os
 import pty
 import re
 import select
+import socket
 import struct
 import subprocess
 import sys
@@ -18,12 +24,56 @@ import time
 import unittest
 
 BINARY = os.path.abspath(sys.argv.pop(1)) if len(sys.argv) > 1 else "build/nfc"
+# nfc-daemon built with the sanitizers.
+DAEMON = os.path.join(os.path.dirname(BINARY), "test_nfc_daemon")
+
+CLASSIC = "3B8F8001804F0CA000000306030001000000006A"
+ULTRALIGHT = "3B8F8001804F0CA0000003060300030000000068"
+DESFIRE = "3B8180018080"
+HELLO = "D101085402656E48656C6C6F"
+# The pages of a Type 2 tag holding the text "Hello".
+PAGES = "04A1B29FC3D4E5F644480000E1100600030C" + HELLO + "FE" + "00" * 33
+READER = "reader ACS ACR122U 00 00\n"
+TAG = READER + f"tag {ULTRALIGHT} 04A1B2C3D4E5F6 type2 {PAGES}\n"
 
 
 class UiTests(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
+
+    def show(self, text):
+        """Replaces the feed at once, so that no half of it is ever read."""
+        feed = os.path.join(self.home.name, "feed")
+        with open(feed + ".new", "w") as f:
+            f.write(text)
+        os.replace(feed + ".new", feed)
+
+    def daemon(self, text=""):
+        """Starts nfc-daemon on a feed holding text."""
+        self.show(text)
+        path = os.path.join(self.home.name, "nfc-daemon.sock")
+        env = dict(os.environ, NFC_GPD_FEED=os.path.join(self.home.name, "feed"))
+        process = subprocess.Popen([DAEMON, "--socket", path, "--interval", "0.1"],
+                                   env=env, stderr=subprocess.DEVNULL)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.terminate)
+        end = time.monotonic() + 10
+        while not self.listening(path):
+            self.assertIsNone(process.poll(), "the daemon stopped")
+            self.assertLess(time.monotonic(), end, "no socket")
+            time.sleep(0.02)
+        return process
+
+    def listening(self, path):
+        """Whether a daemon takes connections on path: its socket exists a
+        moment before it does."""
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            try:
+                probe.connect(path)
+            except OSError:
+                return False
+        return True
 
     def configure(self, text):
         folder = os.path.join(self.home.name, "nfc-gpd")
@@ -36,8 +86,10 @@ class UiTests(unittest.TestCase):
         pid, master = pty.fork()
         if pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
-            env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale,
-                       XDG_CONFIG_HOME=self.home.name)
+            # Never the socket of a daemon of the machine.
+            env = dict(os.environ, TERM="xterm-256color", LC_ALL=locale, TZ="UTC",
+                       XDG_CONFIG_HOME=self.home.name,
+                       NFC_GPD_SOCKET=os.path.join(self.home.name, "nfc-daemon.sock"))
             env.pop("NO_COLOR", None)
             env.pop("CTUI_ASCII", None)
             env.update(extra)
@@ -71,6 +123,36 @@ class UiTests(unittest.TestCase):
             data += chunk
         self.assertIn(needle, data)
         return data
+
+    def drain(self, master, quiet=0.15):
+        """Reads what the interface wrote until it stays quiet."""
+        data = b""
+        while select.select([master], [], [], quiet)[0]:
+            try:
+                data += os.read(master, 65536)
+            except OSError:
+                break
+        return data
+
+    def shown(self, master, needle, columns=140, timeout=10, rows=24):
+        """Waits for needle on a screen drawn again in full, and returns that
+        screen: a terminal is sent the changed cells only, which seldom hold
+        a whole text."""
+        self.widths = getattr(self, "widths", {})
+        end = time.monotonic() + timeout
+        data = b""
+        while time.monotonic() < end:
+            self.drain(master)
+            width = self.widths[master] = self.widths.get(master, columns) + 1
+            fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, width, 0, 0))
+            data = self.drain(master, 0.3)
+            if needle in data:
+                return data
+        self.fail(f"{needle!r} not shown; got {data[-400:]!r}")
+
+    def quit(self, pid, master):
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
 
     def wait_exit(self, pid, master, timeout=10):
         end = time.monotonic() + timeout
@@ -209,6 +291,92 @@ class UiTests(unittest.TestCase):
         pid, master = self.spawn()
         self.read_until(master, b"colours: unknown configuration table")
         self.assertEqual(self.wait_exit(pid, master), 1)
+
+    def test_says_that_the_daemon_does_not_answer(self):
+        # Wide enough for the path of the socket, wherever the tests run.
+        pid, master = self.spawn(columns=250)
+        path = os.path.join(self.home.name, "nfc-daemon.sock").encode()
+        data = self.read_until(master, b"Is it running?")
+        self.assertIn(b"nfc-daemon does not answer on " + path, data)
+        self.assertIn(b"systemctl start nfc-daemon.service", data)
+        # It is found when it starts.
+        self.daemon(READER)
+        self.shown(master, b"ACS ACR122U 00 00")
+        self.quit(pid, master)
+
+    @unittest.skipIf(os.geteuid() == 0, "root opens every socket")
+    def test_says_who_the_socket_is_for(self):
+        self.daemon()
+        os.chmod(os.path.join(self.home.name, "nfc-daemon.sock"), 0)
+        pid, master = self.spawn(columns=250)
+        data = self.read_until(master, b"members of the group nfc-gpd")
+        self.assertIn(b"Permission denied", data)
+        self.quit(pid, master)
+
+    def test_says_that_there_is_no_reader(self):
+        self.daemon()
+        pid, master = self.spawn(columns=140)
+        data = self.read_until(master, b"no tag")
+        self.assertIn(b"No reader. Plug one in", data)
+        self.assertIn(b"no reader", data)
+        self.assertIn(b"No tag yet.", data)
+        self.quit(pid, master)
+
+    def test_says_why_the_readers_cannot_be_looked_for(self):
+        self.daemon("service pcscd is not there\n")
+        pid, master = self.spawn(columns=140)
+        data = self.read_until(master, b"pcscd.socket")
+        self.assertIn(b"nfc-daemon cannot look for readers: pcscd is not there", data)
+        self.quit(pid, master)
+
+    def test_follows_the_readers_and_the_tags(self):
+        self.daemon()
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"No reader.")
+        # A reader is plugged in.
+        self.show(READER)
+        data = self.shown(master, b"ACS ACR122U 00 00")
+        self.assertIn(b"empty", data)
+        self.assertIn(b"1 reader", data)
+        self.assertIn(b"Put one on a reader", data)
+        # A tag is put on it.
+        self.show(TAG)
+        data = self.shown(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.assertIn(b"tag present", data)
+        self.assertIn(b"MIFARE Ultralight or NTAG", data)
+        self.assertIn(b"Hello", data)
+        self.assertIn(b"1 tag", data)
+        self.assertRegex(data, rb"\d\d:\d\d:\d\d")
+        self.assertNotIn(b"left", data)
+        # It is taken off: it stays among the tags.
+        self.show(READER)
+        data = self.shown(master, b"left")
+        self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
+        self.assertIn(b"empty", data)
+        # Another comes, on a second reader.
+        self.show(READER + f"reader Other 01\ntag {CLASSIC} DEADBEEF\n")
+        data = self.shown(master, b"DE:AD:BE:EF")
+        self.assertIn(b"MIFARE Classic 1K", data)
+        self.assertIn(b"2 readers", data)
+        self.assertIn(b"2 tags", data)
+        self.assertLess(data.index(b"DE:AD:BE:EF"), data.rindex(b"04:A1:B2:C3:D4:E5:F6"))
+        # The reader is unplugged.
+        self.show("")
+        data = self.shown(master, b"No reader.")
+        self.assertIn(b"DE:AD:BE:EF", data)
+        self.assertIn(b"2 tags", data)
+        self.quit(pid, master)
+
+    def test_keeps_what_a_daemon_that_stopped_last_said(self):
+        process = self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        process.terminate()
+        process.wait()
+        data = self.shown(master, b"nfc-daemon: ")
+        self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
+        self.assertNotIn(b"does not answer", data)
+        self.quit(pid, master)
 
 
 if __name__ == "__main__":
