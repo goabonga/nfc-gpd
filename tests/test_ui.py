@@ -550,6 +550,41 @@ class UiTests(unittest.TestCase):
         self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
         self.quit(pid, master)
 
+    def once(self, *args, **env):
+        env = dict(os.environ, TZ="UTC", **env)
+        return subprocess.run([BINARY, *args, "--once"], env=env, stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=30)
+
+    def test_once_prints_the_readers_and_the_tags_without_a_terminal(self):
+        self.daemon(TAG)
+        path = os.path.join(self.home.name, "nfc-daemon.sock")
+        result = self.once("--socket", path)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, b"")
+        lines = result.stdout.decode().splitlines()
+        self.assertEqual(lines[:3], ["Readers: 1", "  ACS ACR122U 00 00: tag present", "Tags: 1"])
+        self.assertRegex(lines[3], r"^  \d\d:\d\d:\d\d  present  MIFARE Ultralight or NTAG  "
+                                   r"04:A1:B2:C3:D4:E5:F6  on ACS ACR122U 00 00  NDEF: Hello$")
+        self.assertEqual(len(lines), 4)
+        # The variable names the socket as well.
+        self.assertEqual(self.once(NFC_GPD_SOCKET=path).stdout, result.stdout)
+
+    def test_once_fails_without_a_daemon(self):
+        path = os.path.join(self.home.name, "nfc-daemon.sock")
+        result = self.once("--socket", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"nfc: nfc-daemon does not answer on " + path.encode(), result.stderr)
+
+    def test_socket_names_the_daemon_of_the_interface(self):
+        self.daemon(TAG)
+        path = os.path.join(self.home.name, "nfc-daemon.sock")
+        elsewhere = os.path.join(self.home.name, "elsewhere.sock")
+        os.rename(path, elsewhere)
+        pid, master = self.spawn(args=["--socket", elsewhere], columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.quit(pid, master)
+
 
 if __name__ == "__main__":
     unittest.main()
