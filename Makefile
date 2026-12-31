@@ -2,30 +2,45 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 CC      ?= cc
+ifeq ($(origin CXX),default)
+CXX := $(if $(findstring clang,$(CC)),clang++,g++)
+endif
 PKG_CONFIG ?= pkg-config
 CTUI_CFLAGS = $(shell $(PKG_CONFIG) --cflags "ctui >= 0.2.0")
 CTUI_LIBS = $(shell $(PKG_CONFIG) --libs "ctui >= 0.2.0")
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS)
-LDLIBS  += $(CTUI_LIBS)
+JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
+JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS) $(JSON_CFLAGS)
+LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS)
+# The C++ runtime of the toml11 bridge, for the programs linked by $(CC).
+CXXLIBS ?= -lstdc++
 CFLAGS  ?= -O2
 # Pass WERROR= to build with warnings only (what a package build does).
 WERROR  ?= -Werror
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
+CXXFLAGS ?= -O2
+CXXFLAGS += -std=c++11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
 PREFIX  ?= /usr/local
 PYTHON  ?= python3
 SANITIZE ?= address,undefined
-SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
+SOURCES := $(wildcard src/*.c src/*.cpp include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
-LIB_OBJ := $(BUILD)/cli.o $(BUILD)/help.o $(BUILD)/ui.o
+LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/help.o $(BUILD)/ui.o \
+	$(BUILD)/toml_bridge.o
+# What the unit tests link besides their own sources.
+TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
 
 .PHONY: all help test format format-check lint clean install uninstall
 
 all: $(BUILD)/nfc ## Build nfc (default target).
 
 $(BUILD)/nfc: $(BUILD)/main.o $(LIB_OBJ)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
@@ -42,13 +57,13 @@ test: $(BUILD)/test_cli $(BUILD)/test_help $(BUILD)/nfc ## Run the unit, interfa
 	$(PYTHON) tests/test_ui.py $(BUILD)/nfc
 	sh tests/test-install.sh
 
-$(BUILD)/test_cli: tests/test_cli.c src/cli.c $(HEADERS) | $(BUILD)
+$(BUILD)/test_cli: tests/test_cli.c src/cli.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
 
-$(BUILD)/test_help: tests/test_help.c src/help.c $(HEADERS) | $(BUILD)
+$(BUILD)/test_help: tests/test_help.c src/help.c $(TEST_DEPS) $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
-		$(LDFLAGS) -o $@ tests/test_help.c src/help.c $(LDLIBS)
+		$(LDFLAGS) -o $@ tests/test_help.c src/help.c $(TEST_DEPS) $(LDLIBS) $(CXXLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
@@ -57,7 +72,8 @@ format-check: ## Check the formatting without modifying files.
 	clang-format --dry-run -Werror $(SOURCES)
 
 lint: ## Analyse the sources with clang-tidy.
-	clang-tidy --quiet $(SOURCES) -- -std=c11 -Iinclude $(CPPFLAGS)
+	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude $(CPPFLAGS)
+	clang-tidy --quiet $(filter %.cpp,$(SOURCES)) -- -std=c++11 -Iinclude $(CPPFLAGS)
 
 install: all ## Install nfc and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/nfc $(DESTDIR)$(PREFIX)/bin/nfc
@@ -76,10 +92,12 @@ help: ## Show the targets and the build options.
 	@printf '\nOptions:\n'
 	@printf '  %-16s %s\n' \
 		'CC' 'C compiler (default: cc).' \
+		'CXX' 'C++ compiler of the toml11 bridge (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
-		'CPPFLAGS' 'Preprocessor flags; the ctui flags are added.' \
+		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
+		'CPPFLAGS' 'Preprocessor flags; the ctui and json-c flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
-		'LDLIBS' 'Libraries; the ctui libraries are added.' \
+		'LDLIBS' 'Libraries; the ctui and json-c libraries are added.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \

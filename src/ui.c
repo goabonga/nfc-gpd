@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright (c) 2026 Chris <goabonga@pm.me> */
 
+#include "config.h"
 #include "help.h"
 #include "nfc-gpd.h"
 
@@ -16,7 +17,6 @@
 
 #define BRAND_UNICODE "\xf3\xb0\x8e\x96" /* the NFC mark (Nerd Fonts) */
 #define BRAND_ASCII "[n]"
-#define CTRL_Q 17
 
 /* The brand on green and its divider into the bar. */
 static void draw_brand(const char *icon)
@@ -32,7 +32,7 @@ static void draw_brand(const char *icon)
 				 ctui_tone_background(CTUI_TONE_BAR)));
 }
 
-static void draw(const nfc_gpd_help *help)
+static void draw(const nfc_gpd_config *config, const nfc_gpd_help *help)
 {
 	bool unicode = ctui_theme_unicode();
 	/* The trailing space keeps the cell of the divider. */
@@ -41,6 +41,7 @@ static void draw(const nfc_gpd_help *help)
 	const ctui_segment left[] = {{"nfc-gpd", CTUI_TONE_DARK, true}};
 	const ctui_segment right[] = {{NFC_GPD_VERSION, CTUI_TONE_DARK, false}};
 
+	ctui_style_begin(&config->style);
 	erase();
 	if (LINES > 0) {
 		ctui_tabbar_draw(0, &bar);
@@ -49,6 +50,7 @@ static void draw(const nfc_gpd_help *help)
 	if (LINES > 1)
 		ctui_statusbar_draw(LINES - 1, left, 1, right, 1);
 	nfc_gpd_help_draw(help);
+	ctui_style_end();
 	refresh();
 }
 
@@ -62,12 +64,12 @@ static void mouse(nfc_gpd_help *help)
 				   COLS);
 }
 
-static int loop(void)
+static int loop(const nfc_gpd_config *config)
 {
 	nfc_gpd_help help = {0};
 
 	for (;;) {
-		draw(&help);
+		draw(config, &help);
 		int key = getch();
 		if (key == ERR)
 			return 1;
@@ -77,17 +79,24 @@ static int loop(void)
 			mouse(&help);
 		else if (help.open)
 			nfc_gpd_help_key(&help, key, LINES, COLS);
-		else if (key == KEY_F(1) || key == '?')
+		else if (nfc_gpd_config_action(config, key) == NFC_GPD_ACT_HELP)
 			nfc_gpd_help_open(&help);
-		else if (key == 'q' || key == CTRL_Q)
+		else if (nfc_gpd_config_action(config, key) == NFC_GPD_ACT_QUIT)
 			return 0;
 	}
 }
 
 int nfc_gpd_run(void)
 {
+	static nfc_gpd_config config;
+	char error[512];
+
 	if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
 		fputs("nfc: an interactive terminal is required\n", stderr);
+		return 1;
+	}
+	if (!nfc_gpd_config_load(&config, error, sizeof(error))) {
+		fprintf(stderr, "nfc: %s\n", error);
 		return 1;
 	}
 	setlocale(LC_ALL, "");
@@ -104,8 +113,10 @@ int nfc_gpd_run(void)
 		set_escdelay(25);
 		mouseinterval(0);
 		mousemask(ALL_MOUSE_EVENTS, NULL);
-		ctui_theme_init();
-		status = loop();
+		nfc_gpd_config_apply(&config);
+		nfc_gpd_help_bind(&config);
+		status = loop(&config);
+		nfc_gpd_help_bind(NULL);
 	}
 	endwin();
 	delscreen(screen);
