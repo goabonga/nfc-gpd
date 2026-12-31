@@ -54,11 +54,12 @@ $(BUILD):
 # Unit tests, built with the address and undefined behaviour sanitizers.
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
-test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/nfc ## Run the unit, interface and install tests.
+test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/test_ndef $(BUILD)/nfc ## Run the unit, interface and install tests.
 	$(BUILD)/test_cli
 	$(BUILD)/test_config
 	$(BUILD)/test_help
 	$(BUILD)/test_wire
+	$(BUILD)/test_ndef
 	$(BUILD)/nfc --dump-config | cmp - examples/config.toml
 	$(PYTHON) tests/test_ui.py $(BUILD)/nfc
 	sh tests/test-install.sh
@@ -81,6 +82,9 @@ TEST_HEADERS := $(HEADERS) $(wildcard tests/*.h)
 
 $(BUILD)/test_wire: tests/test_wire.c src/wire.c $(TEST_HEADERS) | $(BUILD)
 	$(TEST_CC) -o $@ tests/test_wire.c src/wire.c
+
+$(BUILD)/test_ndef: tests/test_ndef.c src/ndef.c $(TEST_HEADERS) | $(BUILD)
+	$(TEST_CC) -o $@ tests/test_ndef.c src/ndef.c
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
