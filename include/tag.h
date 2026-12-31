@@ -54,28 +54,28 @@ struct nfc_gpd_tag {
 	/* Seconds since the epoch at which it came and left; left is 0
 	 * while it is on the reader. */
 	double arrived, left;
-	char reader[NFC_GPD_NAME_MAX];
-	/* The answer to reset the reader made for it. */
-	uint8_t atr[NFC_GPD_ATR_MAX];
 	size_t atr_size;
-	uint8_t uid[NFC_GPD_UID_MAX];
 	size_t uid_size;
+	/* The memory that was read; whether there was more than is kept. */
+	uint8_t *memory;
+	size_t memory_size;
+	/* The NDEF message, which may be empty. */
+	uint8_t *ndef;
+	size_t ndef_size;
 	uint32_t family; /* enum nfc_gpd_tag_family */
-	char type[64];
-	char technology[64];
 	uint32_t read;	 /* enum nfc_gpd_tag_read */
 	uint32_t access; /* enum nfc_gpd_tag_access */
 	/* The bytes the tag announces for an NDEF message, 0 when it
 	 * announces none. */
 	uint32_t capacity;
-	/* The memory that was read; whether there was more than is kept. */
-	uint8_t *memory;
-	size_t memory_size;
 	bool memory_cut;
-	/* The NDEF message, which may be empty. */
 	bool has_ndef;
-	uint8_t *ndef;
-	size_t ndef_size;
+	uint8_t uid[NFC_GPD_UID_MAX];
+	/* The answer to reset the reader made for it. */
+	uint8_t atr[NFC_GPD_ATR_MAX];
+	char type[64];
+	char technology[64];
+	char reader[NFC_GPD_NAME_MAX];
 };
 
 /* Releases the memory and the message of a tag, and zeroes it. */
