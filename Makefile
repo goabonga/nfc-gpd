@@ -30,7 +30,7 @@ BUILD   := build
 LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/help.o $(BUILD)/ui.o \
 	$(BUILD)/toml_bridge.o
 # The modules nfc and nfc-daemon share.
-CORE_OBJ := $(BUILD)/wire.o $(BUILD)/ndef.o $(BUILD)/tag.o
+CORE_OBJ := $(BUILD)/wire.o $(BUILD)/ndef.o $(BUILD)/tag.o $(BUILD)/snapshot.o
 LIB_OBJ += $(CORE_OBJ)
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
