@@ -34,6 +34,7 @@ BUILD   := build
 
 LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/help.o $(BUILD)/ui.o \
 	$(BUILD)/toml_bridge.o
+LIB_OBJ += $(BUILD)/tagtext.o $(BUILD)/tagpage.o
 # The modules nfc and nfc-daemon share.
 CORE_OBJ := $(BUILD)/wire.o $(BUILD)/ndef.o $(BUILD)/tag.o $(BUILD)/snapshot.o \
 	$(BUILD)/socket.o $(BUILD)/client.o
