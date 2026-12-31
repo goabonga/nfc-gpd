@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Chris <goabonga@pm.me>
+
+// pcscd asks polkit who may use the readers, and by default only lets the
+// users of an active local session. nfc-daemon is a service without a
+// session: this lets its account, and nothing else, reach the readers and
+// the cards on them.
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.debian.pcsc-lite.access_pcsc" ||
+         action.id == "org.debian.pcsc-lite.access_card") &&
+        subject.user == "nfc-gpd") {
+        return polkit.Result.YES;
+    }
+});
