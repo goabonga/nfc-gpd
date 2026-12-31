@@ -247,7 +247,9 @@ jobs:
           version=${TAG#v}
           name="nfc-gpd-${version}-linux-x86_64"
           mkdir -p "dist/${name}"
-          cp build/nfc doc/nfc.1 LICENSE README.md "dist/${name}/"
+          cp build/nfc build/nfc-daemon doc/nfc.1 doc/nfc-daemon.8 \
+            systemd/nfc-daemon.service.in sysusers/nfc-gpd.conf \
+            polkit/nfc-gpd.rules LICENSE README.md "dist/${name}/"
           tar -C dist -czf "dist/${name}.tar.gz" "$name"
           rm -rf "dist/${name}"
           (cd dist && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256")
