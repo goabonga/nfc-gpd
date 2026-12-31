@@ -8,7 +8,7 @@
 static const nfc_gpd_config *bound;
 static nfc_gpd_config defaults;
 static ctui_help_entry general[3];
-static ctui_help_entry tags[3];
+static ctui_help_entry tags[4];
 static const ctui_help_group groups[] = {
     {"General", general, COUNT(general)},
     {"Tags", tags, COUNT(tags)},
@@ -41,7 +41,9 @@ void nfc_gpd_help_open(nfc_gpd_help *help)
 	tags[0] = (ctui_help_entry){"Up / Down", "Select a tag"};
 	tags[1] = (ctui_help_entry){c->bindings[NFC_GPD_ACT_DETAIL].label,
 				    "Show the selected tag, or go back"};
-	tags[2] = (ctui_help_entry){"Esc", "Go back to the tags"};
+	tags[2] = (ctui_help_entry){c->bindings[NFC_GPD_ACT_MEMORY].label,
+				    "Show the memory, or the rest"};
+	tags[3] = (ctui_help_entry){"Esc", "Go back to the tags"};
 	ctui_helpview_init(&help->view, groups, COUNT(groups));
 	help->view.title = "Keyboard shortcuts";
 	help->open = true;

@@ -243,8 +243,9 @@ static void draw(app *a)
 			   "reader");
 		count_text(tags, sizeof(tags), a->snapshot.tag_count, "tag");
 		if (a->view.open)
-			snprintf(tags, sizeof(tags), "tag %llu",
-				 (unsigned long long)a->view.tag.id);
+			snprintf(tags, sizeof(tags), "tag %llu%s",
+				 (unsigned long long)a->view.tag.id,
+				 a->view.memory ? ": memory" : "");
 		left[count++] = (ctui_segment){state, CTUI_TONE_IDLE, false};
 		left[count++] = (ctui_segment){tags, CTUI_TONE_INFO, false};
 	}
@@ -281,6 +282,11 @@ static void body_mouse(app *a, const MEVENT *event)
 		if (wheel)
 			nfc_gpd_tagview_wheel(&a->view, COLS, body_rows(),
 					      wheel * WHEEL_ROWS);
+		else if ((event->bstate &
+			  (BUTTON1_PRESSED | BUTTON1_CLICKED)) &&
+			 event->y >= 1 && event->y < 1 + body_rows())
+			nfc_gpd_tagview_press(&a->view, COLS, event->y - 1,
+					      event->x);
 		return;
 	}
 	if (!tags_shown(a))
@@ -324,6 +330,12 @@ static void key(app *a, int key)
 	else if (action == NFC_GPD_ACT_DETAIL && tags_shown(a))
 		nfc_gpd_tagview_open(&a->view,
 				     nfc_gpd_tagpage_selected(&a->page));
+	else if (action == NFC_GPD_ACT_MEMORY &&
+		 (a->view.open ||
+		  (tags_shown(a) &&
+		   nfc_gpd_tagview_open(&a->view,
+					nfc_gpd_tagpage_selected(&a->page)))))
+		nfc_gpd_tagview_toggle_memory(&a->view);
 	else if (action == NFC_GPD_ACT_COUNT && a->view.open)
 		nfc_gpd_tagview_key(&a->view, key, COLS, body_rows());
 	else if (action == NFC_GPD_ACT_COUNT && tags_shown(a))
