@@ -58,6 +58,11 @@ otherwise stays on its tag.
   record, the URI of a URI record, and for any other record its type, the
   size of its payload and its first bytes.
 
+`m` shows the bytes read from the memory of the selected tag, or of the tag
+shown, in hexadecimal and as text; the arrows, `PageUp`, `PageDown`, `Home`
+and `End` move through them, and a click goes to a byte. `m` again shows the
+rest of the tag. The bytes can only be looked at.
+
 `Enter` or `Esc` goes back to the tags.
 
 When the daemon does not answer, nfc says why and what to do: start the
@@ -176,14 +181,17 @@ why the daemon cannot look for them.
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
 | `Enter` | show all of the selected tag, or go back to the tags |
+| `m` | show the memory of the tag, or the rest of it |
 | `Esc` | go back to the tags |
-| `Up`, `Down`, `k`, `j` | select a tag, or scroll the tag shown |
+| `Up`, `Down`, `k`, `j` | select a tag, scroll the tag shown or move through its memory |
+| `Left`, `Right` | move through the memory |
 | `PageUp`, `PageDown`, `Home`, `End` | move faster |
 
-The keys of the actions `help`, `quit` and `detail` can be changed in the
-[configuration](#configuration); `Esc` and the keys that move cannot.
+The keys of the actions `help`, `quit`, `detail` and `memory` can be changed
+in the [configuration](#configuration); `Esc` and the keys that move cannot.
 
-A click selects a tag, and the wheel scrolls the tags or the tag shown.
+A click selects a tag or goes to a byte of the memory, and the wheel scrolls
+what is shown.
 
 ## Configuration
 
@@ -197,7 +205,8 @@ nfc --dump-config > ~/.config/nfc-gpd/config.toml   # start from the defaults
 nfc --check-config                                  # validate the file
 ```
 
-`[keybindings]` binds each action (`help`, `quit`, `detail`) to a shortcut or to a list
+`[keybindings]` binds each action (`help`, `quit`, `detail`, `memory`)
+to a shortcut or to a list
 of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
 to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
 `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an
