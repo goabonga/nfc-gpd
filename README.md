@@ -47,6 +47,14 @@ The unit tests run with AddressSanitizer and UndefinedBehaviorSanitizer;
 pass `SANITIZE=` to disable them on platforms that reject them.
 `make test` also stages `make install` and checks the manual page.
 
+## Code quality
+
+```bash
+make format-check   # clang-format
+make lint           # clang-tidy
+make format         # apply clang-format
+```
+
 ## License
 
 [MIT](LICENSE)
