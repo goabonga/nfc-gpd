@@ -84,6 +84,29 @@ writes nothing to disk, and its messages name the readers that come and
 go, never a tag. Stopping it forgets everything; a client may ask it to
 forget the tags that left their reader. Only who may open the socket can
 read the tags.
+.SH "SERVICE"
+The installation provides \fBnfc\-daemon.service\fR, which runs the
+daemon as the system user \fBnfc\-gpd\fR without any privilege, on
+\fB/run/nfc\-gpd/nfc\-daemon.sock\fR.
+.PP
+.nf
+systemd\-sysusers
+systemctl enable \-\-now nfc\-daemon.service
+.fi
+.PP
+The service asks for \fBpcscd.socket\fR, which starts
+.BR pcscd (8)
+when the daemon first looks for readers: enabling the service is what
+makes \fBpcscd\fR run. \fBpcscd\fR only lets the users of an active
+local session use the readers; the installation provides a
+.BR polkit (8)
+rule that lets the user \fBnfc\-gpd\fR too, and nobody else.
+.PP
+The socket belongs to the group \fBnfc\-gpd\fR: its members may run
+.BR nfc (1),
+and so read every tag put on a reader.
+\fBjournalctl \-u nfc\-daemon.service\fR shows the readers that come and
+go and why the daemon cannot look for them.
 .SH "SIGNALS"
 .TP
 .BR SIGINT ", " SIGTERM
@@ -107,9 +130,22 @@ The socket to listen on when \fB\-\-socket\fR is not given.
 .B /run/nfc\-gpd/nfc\-daemon.sock
 The socket, when neither \fB\-\-socket\fR nor \fBNFC_GPD_SOCKET\fR names
 another.
+.TP
+.IB PREFIX /lib/systemd/system/nfc\-daemon.service
+The service.
+.TP
+.IB PREFIX /lib/sysusers.d/nfc\-gpd.conf
+The system user and group of the service.
+.TP
+.IB PREFIX /share/polkit\-1/rules.d/nfc\-gpd.rules
+The rule that lets the user of the service use the readers of
+\fBpcscd\fR.
 .SH "SEE ALSO"
 .BR nfc (1),
-.BR pcscd (8)
+.BR pcscd (8),
+.BR polkit (8),
+.BR systemd.service (5),
+.BR sysusers.d (5)
 .SH "BUGS"
 Report bugs at
 .UR https://github.com/goabonga/nfc-gpd/issues
