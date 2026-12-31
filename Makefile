@@ -12,6 +12,7 @@ CFLAGS  ?= -O2
 WERROR  ?= -Werror
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
 PREFIX  ?= /usr/local
+PYTHON  ?= python3
 SANITIZE ?= address,undefined
 SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
@@ -35,8 +36,9 @@ $(BUILD):
 # Unit tests, built with the address and undefined behaviour sanitizers.
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
-test: $(BUILD)/test_cli ## Run the unit and install tests.
+test: $(BUILD)/test_cli $(BUILD)/nfc ## Run the unit, interface and install tests.
 	$(BUILD)/test_cli
+	$(PYTHON) tests/test_ui.py $(BUILD)/nfc
 	sh tests/test-install.sh
 
 $(BUILD)/test_cli: tests/test_cli.c src/cli.c $(HEADERS) | $(BUILD)
@@ -77,4 +79,5 @@ help: ## Show the targets and the build options.
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
 		'DESTDIR' 'Installation staging directory.' \
+		'PYTHON' 'Python 3 executable of the interface tests (default: python3).' \
 		'SANITIZE' 'Test sanitizers (default: address,undefined; empty disables them).'
