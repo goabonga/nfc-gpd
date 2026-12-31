@@ -8,6 +8,13 @@ nfc \- show the NFC readers and the tags read by nfc\-daemon
 .B nfc
 .RB [ \-\-ascii ]
 .RB [ \-\-no\-color ]
+.RB [ \-\-socket
+.IR PATH ]
+.br
+.B nfc
+.RB [ \-\-socket
+.IR PATH ]
+.B \-\-once
 .br
 .B nfc \-\-help
 .br
@@ -20,10 +27,11 @@ nfc \- show the NFC readers and the tags read by nfc\-daemon
 nfc shows the NFC readers and the tags that
 .BR nfc\-daemon (8)
 reads. It never talks to a reader itself: it asks the daemon, twice a
-second, on the socket \fB$NFC_GPD_SOCKET\fR, or
-\fB/run/nfc\-gpd/nfc\-daemon.sock\fR when the variable is not set.
-Without one of the last four options, it opens its interface; it needs
-an interactive terminal.
+second, on the socket given by \fB\-\-socket\fR, else on
+\fB$NFC_GPD_SOCKET\fR, or on \fB/run/nfc\-gpd/nfc\-daemon.sock\fR when
+the variable is not set.
+Without \fB\-\-once\fR or one of the last four options, it opens its
+interface; it needs an interactive terminal.
 .PP
 It shows the readers, and for each whether it is empty, holds a tag or
 cannot be used; and the tags seen since the daemon started, the latest
@@ -100,6 +108,13 @@ ones.
 .B \-\-no\-color
 Run the interface without colours, as \fBNO_COLOR\fR does.
 .TP
+.BI \-\-socket " PATH"
+Ask the daemon listening on \fIPATH\fR.
+.TP
+.B \-\-once
+Print the readers and the tags on the standard output, a line each, and
+exit. No terminal is needed.
+.TP
 .BR \-h ", " \-\-help
 Print the usage and exit.
 .TP
@@ -146,8 +161,9 @@ or \fB#RRGGBB\fR.
 Success.
 .TP
 .B 1
-The terminal is not interactive or cannot be initialised, or the
-configuration is invalid.
+The terminal is not interactive or cannot be initialised, the
+configuration is invalid, or the daemon does not answer
+\fB\-\-once\fR.
 .TP
 .B 2
 Invalid command line; the usage is printed on the standard error.
@@ -157,8 +173,8 @@ Invalid command line; the usage is printed on the standard error.
 When set, the same as \fB\-\-ascii\fR.
 .TP
 .B NFC_GPD_SOCKET
-The socket of the daemon; \fB/run/nfc\-gpd/nfc\-daemon.sock\fR when
-unset.
+The socket of the daemon when \fB\-\-socket\fR does not give it;
+\fB/run/nfc\-gpd/nfc\-daemon.sock\fR when unset.
 .TP
 .B NO_COLOR
 When set, the same as \fB\-\-no\-color\fR.
