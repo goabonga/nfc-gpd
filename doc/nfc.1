@@ -5,6 +5,8 @@
 .SH "NAME"
 nfc \- a terminal application for NFC (near-field communication)
 .SH "SYNOPSIS"
+.B nfc
+.br
 .B nfc \-\-help
 .br
 .B nfc \-\-version
@@ -12,6 +14,12 @@ nfc \- a terminal application for NFC (near-field communication)
 A terminal application for NFC (near-field communication).
 It has no feature beyond what this page describes yet: it does not talk
 to an NFC reader or tag.
+Without an option, it opens its interface; it needs an interactive
+terminal.
+.SH "KEYS"
+.TP
+.BR q ", " Ctrl+Q
+Quit.
 .SH "OPTIONS"
 .TP
 .BR \-h ", " \-\-help
@@ -23,6 +31,9 @@ Print the version of nfc and exit.
 .TP
 .B 0
 Success.
+.TP
+.B 1
+The terminal is not interactive or cannot be initialised.
 .TP
 .B 2
 Invalid command line; the usage is printed on the standard error.
