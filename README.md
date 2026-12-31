@@ -245,9 +245,11 @@ make
 `/usr/local`), the manual pages under `$(PREFIX)/share/man`, and
 [the service](#the-service) of the daemon: its unit under
 `$(PREFIX)/lib/systemd/system`, its user under `$(PREFIX)/lib/sysusers.d` and
-its polkit rule under `$(PREFIX)/share/polkit-1/rules.d`, honouring
-`DESTDIR`; `man ./doc/nfc.1` and `man ./doc/nfc-daemon.8` read the pages
-from the sources.
+its polkit rule under `$(PREFIX)/share/polkit-1/rules.d`. It also installs
+the example configuration as `$(PREFIX)/share/doc/nfc-gpd/config.toml` and
+the licence under `$(PREFIX)/share/licenses/nfc-gpd`. It honours `DESTDIR`;
+`man ./doc/nfc.1` and `man ./doc/nfc-daemon.8` read the pages from the
+sources.
 `make uninstall` removes the files `make install` put there.
 
 `make help` lists the targets and the build options.
