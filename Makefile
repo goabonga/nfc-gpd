@@ -149,13 +149,16 @@ lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude $(CPPFLAGS)
 	clang-tidy --quiet $(filter %.cpp,$(SOURCES)) -- -std=c++11 -Iinclude $(CPPFLAGS)
 
-install: all ## Install nfc and its manual page under PREFIX, honouring DESTDIR.
+install: all ## Install the programs and their manual pages under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/nfc $(DESTDIR)$(PREFIX)/bin/nfc
+	install -Dm755 $(BUILD)/nfc-daemon $(DESTDIR)$(PREFIX)/bin/nfc-daemon
 	install -Dm644 doc/nfc.1 $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
+	install -Dm644 doc/nfc-daemon.8 $(DESTDIR)$(PREFIX)/share/man/man8/nfc-daemon.8
 
 uninstall: ## Remove the files installed under PREFIX.
-	rm -f $(DESTDIR)$(PREFIX)/bin/nfc
+	rm -f $(DESTDIR)$(PREFIX)/bin/nfc $(DESTDIR)$(PREFIX)/bin/nfc-daemon
 	rm -f $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
+	rm -f $(DESTDIR)$(PREFIX)/share/man/man8/nfc-daemon.8
 
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
