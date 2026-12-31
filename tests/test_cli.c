@@ -97,6 +97,58 @@ static void test_display_options(void)
 	unsetenv("NO_COLOR");
 }
 
+/* The socket the environment names, empty when it names none. */
+static const char *socket_env(void)
+{
+	const char *value = getenv("NFC_GPD_SOCKET");
+
+	return value ? value : "";
+}
+
+static void test_socket(void)
+{
+	const char *ui[] = {"nfc", "--socket", "/tmp/one.sock", "--ascii"};
+	const char *once[] = {"nfc", "--socket", "/nonexistent/x.sock",
+			      "--once"};
+	const char *env[] = {"nfc", "--once"};
+	const char *missing[] = {"nfc", "--socket"};
+	const char *empty[] = {"nfc", "--socket", ""};
+	const char *late[] = {"nfc", "--once", "--socket", "/tmp/one.sock"};
+	const char *more[] = {"nfc", "--once", "now"};
+	run r;
+
+	unsetenv("NFC_GPD_SOCKET");
+	/* The interface is given the socket through the environment. */
+	r = cli(4, ui);
+	CHECK(r.status == -1);
+	CHECK(r.out[0] == '\0' && r.err[0] == '\0');
+	CHECK(strcmp(socket_env(), "/tmp/one.sock") == 0);
+	unsetenv("CTUI_ASCII");
+	/* Without a daemon, --once says so and fails. */
+	r = cli(4, once);
+	CHECK(r.status == 1);
+	CHECK(r.out[0] == '\0');
+	CHECK(strcmp(r.err,
+		     "nfc: nfc-daemon does not answer on /nonexistent/x.sock: "
+		     "No such file or directory\n") == 0);
+	/* The variable names the socket when the option does not. */
+	setenv("NFC_GPD_SOCKET", "/nonexistent/env.sock", 1);
+	r = cli(2, env);
+	CHECK(r.status == 1);
+	CHECK(strstr(r.err, " on /nonexistent/env.sock: "));
+	r = cli(2, missing);
+	CHECK(r.status == 2);
+	CHECK(strncmp(r.err, "Usage: nfc", 10) == 0);
+	r = cli(3, empty);
+	CHECK(r.status == 2);
+	r = cli(4, late);
+	CHECK(r.status == 2);
+	r = cli(3, more);
+	CHECK(r.status == 2);
+	CHECK(strcmp(socket_env(), "/nonexistent/env.sock") == 0);
+	unsetenv("NFC_GPD_SOCKET");
+}
+
 static void test_help(void)
 {
 	const char *args[] = {"nfc", "--help"};
@@ -105,6 +157,7 @@ static void test_help(void)
 	CHECK(r.status == 0);
 	CHECK(strncmp(r.out, "Usage: nfc", 10) == 0);
 	CHECK(strstr(r.out, "--ascii") && strstr(r.out, "--no-color"));
+	CHECK(strstr(r.out, "--socket PATH") && strstr(r.out, "--once"));
 	CHECK(r.err[0] == '\0');
 }
 
@@ -180,6 +233,7 @@ int main(void)
 	test_version();
 	test_interface();
 	test_display_options();
+	test_socket();
 	test_help();
 	test_dump_config();
 	test_check_config();
