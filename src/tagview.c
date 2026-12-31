@@ -6,6 +6,7 @@
 #include "ndef.h"
 #include "tagtext.h"
 
+#include <ctui/text.h>
 #include <ctui/textview.h>
 #include <curses.h>
 #include <stdio.h>
@@ -18,12 +19,28 @@
 #define PAYLOAD_SHOWN 16
 /* The narrowest a wrapped text is cut to. */
 #define WRAP_MIN 16
+/* The rows above the bytes of the memory: what they are, and an empty
+ * one. */
+#define MEMORY_TOP 2
+
+/* Points the bytes shown at the memory of the tag, keeping the place. */
+static void show_memory(struct nfc_gpd_tagview *view)
+{
+	size_t cursor = view->hex.cursor, top = view->hex.top;
+
+	ctui_hexview_init(&view->hex, view->tag.memory, view->tag.memory_size);
+	if (ctui_hexview_goto(&view->hex, cursor))
+		view->hex.top = top;
+}
 
 bool nfc_gpd_tagview_open(struct nfc_gpd_tagview *view,
 			  const struct nfc_gpd_tag *tag)
 {
 	nfc_gpd_tagview_close(view);
 	view->open = nfc_gpd_tag_copy(&view->tag, tag);
+	if (view->open)
+		ctui_hexview_init(&view->hex, view->tag.memory,
+				  view->tag.memory_size);
 	return view->open;
 }
 
@@ -32,7 +49,14 @@ void nfc_gpd_tagview_close(struct nfc_gpd_tagview *view)
 	if (view->open)
 		nfc_gpd_tag_free(&view->tag);
 	view->open = false;
+	view->memory = false;
 	view->scroll = 0;
+}
+
+void nfc_gpd_tagview_toggle_memory(struct nfc_gpd_tagview *view)
+{
+	if (view->open)
+		view->memory = !view->memory;
 }
 
 void nfc_gpd_tagview_sync(struct nfc_gpd_tagview *view,
@@ -59,6 +83,7 @@ void nfc_gpd_tagview_sync(struct nfc_gpd_tagview *view,
 		return;
 	nfc_gpd_tag_free(&view->tag);
 	view->tag = copy;
+	show_memory(view);
 }
 
 static void row(ctui_panel *panel, const char *label, const char *value)
@@ -223,9 +248,26 @@ static void scroll_by(struct nfc_gpd_tagview *view, long rows, size_t max)
 bool nfc_gpd_tagview_key(struct nfc_gpd_tagview *view, int key, int width,
 			 int height)
 {
-	size_t max = max_scroll(view, width, height);
+	size_t max;
 	long page = height > 1 ? height - 1 : 1;
 
+	if (view->memory) {
+		size_t rows =
+		    height > MEMORY_TOP ? (size_t)(height - MEMORY_TOP) : 1;
+
+		/* The bytes are only looked at: none is selected. */
+		if (key == 'j')
+			key = KEY_DOWN;
+		else if (key == 'k')
+			key = KEY_UP;
+		if (key != KEY_DOWN && key != KEY_UP && key != KEY_LEFT &&
+		    key != KEY_RIGHT && key != KEY_NPAGE && key != KEY_PPAGE &&
+		    key != KEY_HOME && key != KEY_END)
+			return false;
+		ctui_hexview_key(&view->hex, key, rows);
+		return true;
+	}
+	max = max_scroll(view, width, height);
 	switch (key) {
 	case KEY_DOWN:
 	case 'j':
@@ -255,7 +297,52 @@ bool nfc_gpd_tagview_key(struct nfc_gpd_tagview *view, int key, int width,
 void nfc_gpd_tagview_wheel(struct nfc_gpd_tagview *view, int width, int height,
 			   int rows)
 {
+	if (view->memory) {
+		size_t shown =
+		    height > MEMORY_TOP ? (size_t)(height - MEMORY_TOP) : 1;
+		size_t top = view->hex.top;
+
+		if (rows < 0)
+			top = (size_t)-rows > top ? 0 : top - (size_t)-rows;
+		else
+			top += (size_t)rows;
+		ctui_hexview_scroll_to(&view->hex, shown, top);
+		return;
+	}
 	scroll_by(view, rows, max_scroll(view, width, height));
+}
+
+void nfc_gpd_tagview_press(struct nfc_gpd_tagview *view, int width, int y,
+			   int x)
+{
+	if (!view->memory || y < MEMORY_TOP)
+		return;
+	ctui_hexview_press(&view->hex, width, y - MEMORY_TOP, x);
+	ctui_hexview_release(&view->hex);
+}
+
+/* What the bytes shown are, then the bytes. */
+static void draw_memory(struct nfc_gpd_tagview *view, int y, int x, int width,
+			int height)
+{
+	const struct nfc_gpd_tag *tag = &view->tag;
+	char uid[3 * NFC_GPD_UID_MAX + 1], line[256];
+
+	nfc_gpd_hex(uid, sizeof(uid), tag->uid, tag->uid_size, ":");
+	if (!tag->memory_size)
+		snprintf(line, sizeof(line),
+			 "Nothing was read from the memory of %s %s", tag->type,
+			 uid);
+	else
+		snprintf(line, sizeof(line),
+			 "Memory of %s %s: %zu byte%s, at byte %zu%s",
+			 tag->type, uid, tag->memory_size,
+			 tag->memory_size > 1 ? "s" : "", view->hex.cursor,
+			 tag->memory_cut ? "; the rest was left" : "");
+	ctui_put(y, x + 2, width - 4, line, ctui_attr(CTUI_PAIR_HEADING, true));
+	if (tag->memory_size && height > MEMORY_TOP)
+		ctui_hexview_draw(&view->hex, y + MEMORY_TOP, x, width,
+				  height - MEMORY_TOP, true);
 }
 
 void nfc_gpd_tagview_draw(struct nfc_gpd_tagview *view, int y, int x, int width,
@@ -264,6 +351,10 @@ void nfc_gpd_tagview_draw(struct nfc_gpd_tagview *view, int y, int x, int width,
 	ctui_panel panel;
 	ctui_panel_layout layout;
 
+	if (view->memory) {
+		draw_memory(view, y, x, width, height);
+		return;
+	}
 	ctui_panel_init(&panel);
 	nfc_gpd_tagview_fill(&panel, &view->tag, width);
 	ctui_panel_arrange(&panel, width, false, &layout);
