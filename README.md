@@ -34,6 +34,8 @@ Without an option, nfc opens its interface; it needs an interactive terminal.
 
 | Keys | Action |
 | --- | --- |
+| `F1`, `?` | show the keyboard shortcuts |
+| `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
 
 ## Build
