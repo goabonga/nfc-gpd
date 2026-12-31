@@ -7,13 +7,14 @@ CFLAGS  ?= -O2
 # Pass WERROR= to build with warnings only (what a package build does).
 WERROR  ?= -Werror
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
+PREFIX  ?= /usr/local
 SANITIZE ?= address,undefined
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
 LIB_OBJ := $(BUILD)/cli.o
 
-.PHONY: all help test clean
+.PHONY: all help test clean install uninstall
 
 all: $(BUILD)/nfc ## Build nfc (default target).
 
@@ -36,6 +37,14 @@ $(BUILD)/test_cli: tests/test_cli.c src/cli.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c $(LDLIBS)
 
+install: all ## Install nfc and its manual page under PREFIX, honouring DESTDIR.
+	install -Dm755 $(BUILD)/nfc $(DESTDIR)$(PREFIX)/bin/nfc
+	install -Dm644 doc/nfc.1 $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
+
+uninstall: ## Remove the files installed under PREFIX.
+	rm -f $(DESTDIR)$(PREFIX)/bin/nfc
+	rm -f $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
+
 clean: ## Remove build artifacts.
 	rm -rf $(BUILD)
 
@@ -50,4 +59,6 @@ help: ## Show the targets and the build options.
 		'LDFLAGS' 'Linker flags.' \
 		'LDLIBS' 'Libraries.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
+		'PREFIX' 'Installation prefix (default: /usr/local).' \
+		'DESTDIR' 'Installation staging directory.' \
 		'SANITIZE' 'Test sanitizers (default: address,undefined; empty disables them).'
