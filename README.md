@@ -6,10 +6,7 @@
 
 A terminal application for NFC (near-field communication), in two programs:
 `nfc-daemon` finds the NFC readers and reads the tags put on them, and `nfc`
-is the terminal interface.
-
-nfc has no feature beyond what this page describes yet: it does not show
-what the daemon reads.
+is the terminal interface that shows them.
 
 ## Requirements
 
@@ -37,6 +34,24 @@ a font without the other ones; `--no-color` runs it without colours, as the
 `NO_COLOR` environment variable does.
 `--dump-config` and `--check-config` are described under
 [Configuration](#configuration).
+
+nfc asks [the daemon](#the-daemon) for what it shows, twice a second, on the
+socket `$NFC_GPD_SOCKET`, or `/run/nfc-gpd/nfc-daemon.sock` when the variable
+is not set. It shows:
+
+- the readers, and for each whether it is empty, holds a tag or cannot be
+  used;
+- the tags seen since the daemon started, the latest first: when each came,
+  whether it is still on its reader, its type, its UID, what its NDEF
+  message says and the reader it was put on.
+
+A tag that comes is selected as long as the latest one was; the selection
+otherwise stays on its tag.
+
+When the daemon does not answer, nfc says why and what to do: start the
+service, or join the group `nfc-gpd`. When the daemon stops, nfc keeps
+showing what it last said. It also says when there is no reader, and when
+the daemon cannot reach `pcscd`.
 
 ## Exit status
 
@@ -148,8 +163,13 @@ why the daemon cannot look for them.
 | `F1`, `?` | show the keyboard shortcuts |
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
+| `Up`, `Down`, `k`, `j` | select a tag |
+| `PageUp`, `PageDown`, `Home`, `End` | move the selection faster |
 
-The keys can be changed in the [configuration](#configuration).
+The keys of the first three rows can be changed in the
+[configuration](#configuration); those that move the selection cannot.
+
+A click selects a tag, and the wheel scrolls the tags.
 
 ## Configuration
 
