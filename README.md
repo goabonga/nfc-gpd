@@ -1,5 +1,9 @@
 # nfc-gpd
 
+[![ci](https://github.com/goabonga/nfc-gpd/actions/workflows/ci.yml/badge.svg)](https://github.com/goabonga/nfc-gpd/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/goabonga/nfc-gpd)](https://github.com/goabonga/nfc-gpd/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A terminal application for NFC (near-field communication).
 
 nfc has no feature beyond what this page describes yet: it does not talk to
