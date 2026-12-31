@@ -161,8 +161,10 @@ for a bad command line.
 it runs as, without any privilege, and a polkit rule. `pcscd` only lets the
 users of an active local session use the readers; the rule,
 `$(PREFIX)/share/polkit-1/rules.d/nfc-gpd.rules`, lets the user `nfc-gpd`
-too, and nobody else. Create the user, then start the daemon now and at
-every boot:
+too, and nobody else. polkit only reads the rules of
+`/usr/share/polkit-1/rules.d` and of `/etc/polkit-1/rules.d`: with another
+`PREFIX` than `/usr`, copy the rule to `/etc/polkit-1/rules.d`. Create the
+user, then start the daemon now and at every boot:
 
 ```bash
 sudo systemd-sysusers
