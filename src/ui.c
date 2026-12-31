@@ -7,6 +7,7 @@
 #include "nfc-gpd.h"
 #include "socket.h"
 #include "tagpage.h"
+#include "tagview.h"
 
 #include <ctui/statusbar.h>
 #include <ctui/tabbar.h>
@@ -29,6 +30,7 @@
 #define TICK_MS 100
 /* Seconds between two snapshots asked of the daemon. */
 #define REFRESH_S 0.5
+#define ESC 27
 /* Rows scrolled by a turn of the mouse wheel. */
 #define WHEEL_ROWS 3
 /* The rows a message takes above the tags, the empty one under it
@@ -63,6 +65,8 @@ typedef struct app {
 	int error;
 	double fetched;
 	struct nfc_gpd_tagpage page;
+	/* All of one tag, shown in place of the readers and the tags. */
+	struct nfc_gpd_tagview view;
 } app;
 
 /* Asks the daemon for a snapshot; on failure the last one stays shown. */
@@ -79,6 +83,7 @@ static void fetch(app *a)
 	a->snapshot = snapshot;
 	a->have_snapshot = true;
 	nfc_gpd_tagpage_update(&a->page, &a->snapshot);
+	nfc_gpd_tagview_sync(&a->view, &a->snapshot);
 }
 
 /* The brand on green and its divider into the bar. */
@@ -187,6 +192,10 @@ static void draw_body(app *a)
 			draw_no_daemon(a);
 		return;
 	}
+	if (a->view.open) {
+		nfc_gpd_tagview_draw(&a->view, 1, 0, COLS, body_rows());
+		return;
+	}
 	if (split.message_rows)
 		draw_no_reader(a);
 	if (split.devices_rows)
@@ -233,6 +242,9 @@ static void draw(app *a)
 		count_text(state, sizeof(state), a->snapshot.device_count,
 			   "reader");
 		count_text(tags, sizeof(tags), a->snapshot.tag_count, "tag");
+		if (a->view.open)
+			snprintf(tags, sizeof(tags), "tag %llu",
+				 (unsigned long long)a->view.tag.id);
 		left[count++] = (ctui_segment){state, CTUI_TONE_IDLE, false};
 		left[count++] = (ctui_segment){tags, CTUI_TONE_INFO, false};
 	}
@@ -265,6 +277,12 @@ static void body_mouse(app *a, const MEVENT *event)
 		    : event->bstate & BUTTON5_PRESSED ? 1
 						      : 0;
 
+	if (a->view.open) {
+		if (wheel)
+			nfc_gpd_tagview_wheel(&a->view, COLS, body_rows(),
+					      wheel * WHEEL_ROWS);
+		return;
+	}
 	if (!tags_shown(a))
 		return;
 	if (wheel)
@@ -301,6 +319,13 @@ static void key(app *a, int key)
 		nfc_gpd_help_open(&a->help);
 	else if (action == NFC_GPD_ACT_QUIT)
 		quit = 1;
+	else if (a->view.open && (action == NFC_GPD_ACT_DETAIL || key == ESC))
+		nfc_gpd_tagview_close(&a->view);
+	else if (action == NFC_GPD_ACT_DETAIL && tags_shown(a))
+		nfc_gpd_tagview_open(&a->view,
+				     nfc_gpd_tagpage_selected(&a->page));
+	else if (action == NFC_GPD_ACT_COUNT && a->view.open)
+		nfc_gpd_tagview_key(&a->view, key, COLS, body_rows());
 	else if (action == NFC_GPD_ACT_COUNT && tags_shown(a))
 		nfc_gpd_tagpage_key(&a->page, key, split_body(a).tags_rows);
 }
@@ -359,6 +384,7 @@ int nfc_gpd_run(void)
 		a.socket = nfc_gpd_socket_default();
 		nfc_gpd_tagpage_init(&a.page);
 		loop(&a);
+		nfc_gpd_tagview_close(&a.view);
 		if (a.have_snapshot)
 			nfc_gpd_snapshot_free(&a.snapshot);
 		nfc_gpd_help_bind(NULL);

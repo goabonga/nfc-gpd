@@ -23,6 +23,7 @@ typedef struct action_spec {
 static const action_spec actions[NFC_GPD_ACT_COUNT] = {
     [NFC_GPD_ACT_HELP] = {"help", {"F1", "?"}},
     [NFC_GPD_ACT_QUIT] = {"quit", {"q", "Ctrl+Q"}},
+    [NFC_GPD_ACT_DETAIL] = {"detail", {"Enter"}},
 };
 
 static int normalize(int key)
