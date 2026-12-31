@@ -7,21 +7,34 @@ an NFC reader or tag.
 
 ## Requirements
 
-- a C11 compiler (gcc or clang).
+- a C11 compiler (gcc or clang);
+- [ctui](https://github.com/goabonga/ctui) >= 0.2.0 and ncursesw, found with
+  `pkg-config`;
+- Python 3 for the interface tests.
 
 ## Usage
 
 ```bash
+nfc
 nfc --help
 nfc --version
 ```
+
+Without an option, nfc opens its interface; it needs an interactive terminal.
 
 ## Exit status
 
 | Status | Meaning |
 | --- | --- |
 | `0` | success |
+| `1` | the terminal is not interactive or cannot be initialised |
 | `2` | invalid command line; the usage is printed on the standard error |
+
+## Keys
+
+| Keys | Action |
+| --- | --- |
+| `q`, `Ctrl+Q` | quit |
 
 ## Build
 
@@ -45,6 +58,7 @@ make test
 
 The unit tests run with AddressSanitizer and UndefinedBehaviorSanitizer;
 pass `SANITIZE=` to disable them on platforms that reject them.
+The interface tests drive the program in a pseudo-terminal.
 `make test` also stages `make install` and checks the manual page.
 
 ## Code quality
