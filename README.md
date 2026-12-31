@@ -15,14 +15,17 @@ an NFC reader or tag.
 ## Usage
 
 ```bash
-nfc
+nfc [--ascii] [--no-color]
 nfc --help
 nfc --version
 nfc --dump-config
 nfc --check-config
 ```
 
-Without an option, nfc opens its interface; it needs an interactive terminal.
+Without one of the last four options, nfc opens its interface; it needs an
+interactive terminal. `--ascii` keeps the interface to ASCII characters, for
+a font without the other ones; `--no-color` runs it without colours, as the
+`NO_COLOR` environment variable does.
 `--dump-config` and `--check-config` are described under
 [Configuration](#configuration).
 
