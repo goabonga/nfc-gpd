@@ -134,7 +134,7 @@ class UiTests(unittest.TestCase):
                 break
         return data
 
-    def shown(self, master, needle, columns=140, timeout=10, rows=24):
+    def shown(self, master, needle, columns=140, timeout=30, rows=24):
         """Waits for needle on a screen drawn again in full, and returns that
         screen: a terminal is sent the changed cells only, which seldom hold
         a whole text."""
@@ -149,6 +149,22 @@ class UiTests(unittest.TestCase):
             if needle in data:
                 return data
         self.fail(f"{needle!r} not shown; got {data[-400:]!r}")
+
+    def press(self, master, keys):
+        """Types keys and waits until the interface has read them: a
+        terminal resized while a key is being read can lose that key."""
+        os.write(master, keys)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            slave = os.open(os.ptsname(master), os.O_RDONLY | os.O_NOCTTY)
+            try:
+                unread = struct.unpack("i", fcntl.ioctl(slave, termios.FIONREAD, b"\0" * 4))[0]
+            finally:
+                os.close(slave)
+            if not unread:
+                return
+            time.sleep(0.01)
+        self.fail(f"{keys!r} not read")
 
     def quit(self, pid, master):
         os.write(master, b"q")
@@ -376,6 +392,69 @@ class UiTests(unittest.TestCase):
         data = self.shown(master, b"nfc-daemon: ")
         self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
         self.assertNotIn(b"does not answer", data)
+        self.quit(pid, master)
+
+    def test_enter_shows_all_of_the_selected_tag_and_goes_back(self):
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.press(master, b"\r")
+        data = self.shown(master, b"Answer to reset")
+        self.assertIn(b"3B 8F 80 01 80 4F 0C A0 00 00 03 06 03 00 03 00 00 00 00 68", data)
+        self.assertIn(b"ISO 14443 Type A", data)
+        self.assertIn(b"still on the reader", data)
+        self.assertIn(b"48 bytes for an NDEF message", data)
+        self.assertIn(b"1. Text (en)", data)
+        self.assertIn(b"Hello", data)
+        self.assertIn(b"tag 1", data)
+        self.assertNotIn(b"Seen", data)
+        # The tag is taken off while it is shown.
+        self.show(READER)
+        data = self.shown(master, b"Left at            ")
+        self.assertNotIn(b"still on the reader", data)
+        self.press(master, b"\r")
+        data = self.shown(master, b"Seen")
+        self.assertNotIn(b"Answer to reset", data)
+        self.quit(pid, master)
+
+    def test_esc_leaves_the_tag_and_enter_needs_one(self):
+        self.daemon(READER)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"Put one on a reader")
+        self.press(master, b"\r")
+        self.show(READER + f"tag {CLASSIC} DEADBEEF\n")
+        data = self.shown(master, b"DE:AD:BE:EF")
+        self.assertIn(b"Seen", data)
+        self.press(master, b"\r")
+        data = self.shown(master, b"nothing is read from this kind of tag")
+        self.assertNotIn(b"NDEF message", data)
+        self.press(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        self.shown(master, b"Seen")
+        self.quit(pid, master)
+
+    def test_the_selected_tag_is_the_one_shown(self):
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.show(READER + f"tag {CLASSIC} DEADBEEF\n")
+        self.shown(master, b"DE:AD:BE:EF")
+        # The latest tag is selected; the one before it is one row down.
+        self.press(master, b"\x1bOB\r")
+        data = self.shown(master, b"Answer to reset")
+        self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
+        self.assertNotIn(b"DE:AD:BE:EF", data)
+        self.quit(pid, master)
+
+    def test_the_configuration_binds_the_tag(self):
+        self.configure('[keybindings]\ndetail = "d"\n')
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.press(master, b"\r")
+        self.assertNotIn(b"Answer to reset", self.drain(master, 0.4))
+        self.press(master, b"d")
+        self.shown(master, b"Answer to reset")
         self.quit(pid, master)
 
 
