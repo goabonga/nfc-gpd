@@ -7,4 +7,5 @@
 -D_DEFAULT_SOURCE
 -D_XOPEN_SOURCE=600
 -I/usr/include/json-c
+-I/usr/include/PCSC
 -Iinclude
