@@ -9,12 +9,13 @@ WERROR  ?= -Werror
 CFLAGS  += -std=c11 -Wall -Wextra -Wpedantic $(WERROR) -Iinclude
 PREFIX  ?= /usr/local
 SANITIZE ?= address,undefined
+SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
 LIB_OBJ := $(BUILD)/cli.o
 
-.PHONY: all help test clean install uninstall
+.PHONY: all help test format format-check lint clean install uninstall
 
 all: $(BUILD)/nfc ## Build nfc (default target).
 
@@ -37,6 +38,15 @@ test: $(BUILD)/test_cli ## Run the unit and install tests.
 $(BUILD)/test_cli: tests/test_cli.c src/cli.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -g -fno-pie -no-pie $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=all) \
 		$(LDFLAGS) -o $@ tests/test_cli.c src/cli.c $(LDLIBS)
+
+format: ## Format the sources with clang-format.
+	clang-format -i $(SOURCES)
+
+format-check: ## Check the formatting without modifying files.
+	clang-format --dry-run -Werror $(SOURCES)
+
+lint: ## Analyse the sources with clang-tidy.
+	clang-tidy --quiet $(SOURCES) -- -std=c11 -Iinclude $(CPPFLAGS)
 
 install: all ## Install nfc and its manual page under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/nfc $(DESTDIR)$(PREFIX)/bin/nfc
