@@ -68,7 +68,7 @@ $(BUILD):
 # Unit tests, built with the address and undefined behaviour sanitizers.
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
-test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/test_ndef $(BUILD)/test_tag $(BUILD)/test_tagread $(BUILD)/test_snapshot $(BUILD)/test_daemon $(BUILD)/test_client $(BUILD)/test_session $(BUILD)/test_pcsc $(BUILD)/test_feed $(BUILD)/test_nfc_daemon $(BUILD)/nfc $(BUILD)/nfc-daemon ## Run the unit, daemon, interface and install tests.
+test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/test_ndef $(BUILD)/test_tag $(BUILD)/test_tagread $(BUILD)/test_snapshot $(BUILD)/test_daemon $(BUILD)/test_client $(BUILD)/test_session $(BUILD)/test_pcsc $(BUILD)/test_feed $(BUILD)/test_nfc_daemon $(BUILD)/test_tagpage $(BUILD)/nfc $(BUILD)/nfc-daemon ## Run the unit, daemon, interface and install tests.
 	$(BUILD)/test_cli
 	$(BUILD)/test_config
 	$(BUILD)/test_help
@@ -82,6 +82,7 @@ test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wi
 	$(BUILD)/test_session
 	$(BUILD)/test_pcsc
 	$(BUILD)/test_feed
+	$(BUILD)/test_tagpage
 	$(BUILD)/nfc --dump-config | cmp - examples/config.toml
 	$(PYTHON) tests/test_daemon.py $(BUILD)/nfc-daemon
 	$(PYTHON) tests/test_daemon.py $(BUILD)/test_nfc_daemon
@@ -139,6 +140,9 @@ DAEMON_SOURCES := $(patsubst $(BUILD)/%.o,src/%.c,$(BUILD)/daemon_main.o $(DAEMO
 
 $(BUILD)/test_nfc_daemon: $(DAEMON_SOURCES) $(HEADERS) | $(BUILD)
 	$(TEST_CC) -o $@ $(DAEMON_SOURCES) $(PCSC_LIBS) -lm
+
+$(BUILD)/test_tagpage: tests/test_tagpage.c src/tagpage.c src/tagtext.c src/snapshot.c src/ndef.c src/tag.c src/wire.c $(TEST_HEADERS) | $(BUILD)
+	$(TEST_CC) -o $@ tests/test_tagpage.c src/tagpage.c src/tagtext.c src/snapshot.c src/ndef.c src/tag.c src/wire.c $(LDLIBS)
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
