@@ -41,6 +41,10 @@ message: the language and the text of a text record, the URI of a URI
 record, and for any other record its type, the size of its payload and
 its first bytes.
 .PP
+\fBm\fR shows the bytes read from the memory of the selected tag, or of
+the tag shown, in hexadecimal and as text; \fBm\fR again shows the rest
+of the tag. The bytes can only be looked at.
+.PP
 When the daemon does not answer, nfc says why and what to do: start the
 service, or join the group \fBnfc\-gpd\fR. When the daemon stops, nfc
 keeps showing what it last said. It also says when there is no reader,
@@ -48,8 +52,8 @@ and when the daemon cannot reach
 .BR pcscd (8).
 .SH "KEYS"
 The default keys; the configuration can change those of the actions
-\fBhelp\fR, \fBquit\fR and \fBdetail\fR, not \fBEsc\fR nor the keys
-that move.
+\fBhelp\fR, \fBquit\fR, \fBdetail\fR and \fBmemory\fR, not \fBEsc\fR
+nor the keys that move.
 .TP
 .BR F1 ", " ?
 Show the keyboard shortcuts.
@@ -63,16 +67,23 @@ Quit.
 .B Enter
 Show all of the selected tag, or go back to the tags.
 .TP
+.B m
+Show the memory of the tag, or the rest of it.
+.TP
 .B Esc
 Go back to the tags.
 .TP
 .BR Up ", " Down ", " k ", " j
-Select a tag, or scroll the tag shown.
+Select a tag, scroll the tag shown or move through its memory.
+.TP
+.BR Left ", " Right
+Move through the memory.
 .TP
 .BR PageUp ", " PageDown ", " Home ", " End
 Move faster.
 .PP
-A click selects a tag, and the wheel scrolls the tags or the tag shown.
+A click selects a tag or goes to a byte of the memory, and the wheel
+scrolls what is shown.
 .SH "OPTIONS"
 .TP
 .B \-\-ascii
@@ -106,8 +117,8 @@ nfc \-\-check\-config
 .EE
 .TP
 \fB[keybindings]\fR
-Binds each action (\fBhelp\fR, \fBquit\fR, \fBdetail\fR) to a
-shortcut or to a list of up to four: a printable character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
+Binds each action (\fBhelp\fR, \fBquit\fR, \fBdetail\fR,
+\fBmemory\fR) to a shortcut or to a list of up to four: a printable character (\fBq\fR, \fB?\fR), \fBCtrl+A\fR to
 \fBCtrl+Z\fR, \fBF1\fR to \fBF24\fR, \fBUp\fR, \fBDown\fR, \fBLeft\fR,
 \fBRight\fR, \fBHome\fR, \fBEnd\fR, \fBPageUp\fR, \fBPageDown\fR,
 \fBEnter\fR, \fBTab\fR, \fBSpace\fR, \fBBackspace\fR or \fBDelete\fR.
