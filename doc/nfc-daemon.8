@@ -1,0 +1,118 @@
+.\" -*- coding: utf-8 -*-
+.\" SPDX-License-Identifier: MIT
+.\" Copyright (c) 2026 Chris <goabonga@pm.me>
+.TH NFC\-DAEMON 8 "2026-12-31" "nfc-gpd" "System Administration"
+.SH "NAME"
+nfc\-daemon \- find the NFC readers and read the tags put on them
+.SH "SYNOPSIS"
+.B nfc\-daemon
+[\fB\-\-socket\fR \fIPATH\fR]
+[\fB\-\-interval\fR \fISECONDS\fR]
+.br
+.B nfc\-daemon \-\-help
+.br
+.B nfc\-daemon \-\-version
+.SH "DESCRIPTION"
+.B nfc\-daemon
+finds the contactless readers of the PC/SC service,
+.BR pcscd (8),
+whether they are plugged in before or after it starts, and reads each tag
+put on one of them. It serves the readers, the tag on each of them and
+the tags seen since it started to
+.BR nfc (1)
+on a Unix socket.
+.PP
+The daemon keeps running without \fBpcscd\fR or without a reader, and
+tells its clients so. It finds a reader when it is plugged in and drops it
+when it is unplugged.
+.SH "OPTIONS"
+.TP
+\fB\-\-socket\fR \fIPATH\fR
+Listen on \fIPATH\fR instead of the socket of the environment or of the
+default one. The socket is created with the permissions 0660 and removed
+when the daemon stops.
+.TP
+\fB\-\-interval\fR \fISECONDS\fR
+Look at the readers every \fISECONDS\fR, from 0.1 to 60. The default is
+0.5.
+.TP
+.BR \-h ", " \-\-help
+Print the usage and exit.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH "TAGS"
+The daemon only reads, and only what a tag gives to anyone: no key is ever
+presented or searched for, nothing is written and no tag is emulated.
+.TP
+NFC Forum Type 2 (MIFARE Ultralight, NTAG)
+The UID, the memory and the NDEF message.
+.TP
+ISO 14443\-4 card
+The UID and, when the card is an NFC Forum Type 4 tag, its capability
+container and its NDEF message if anyone may read it.
+.TP
+MIFARE Classic, Mini and Plus, FeliCa, Topaz, ISO 15693
+The UID; their memory is not read.
+.TP
+Card with contacts
+Nothing: it is never sent a command.
+.PP
+A tag is named after the answer to reset the reader makes for it. At most
+8192 bytes of a tag are kept. A tag another program is using is left to
+that program: it is tried again three times while it stays on the reader.
+.SH "READERS"
+Any reader \fBpcscd\fR knows is used: the readers that follow the CCID
+standard with the \fBccid\fR driver, among them the ACR122U, and the
+readers of ACS with \fBacsccid\fR.
+.PP
+\fBpcscd\fR only sees a reader the kernel left alone. Linux has a driver
+of its own, \fBpn533_usb\fR, for the readers built on a PN533 chip and for
+the ACR122U: when it is loaded it takes the reader and \fBpcscd\fR cannot.
+\fBlsmod | grep pn533\fR tells. The daemon never unloads or blacklists a
+module by itself. To leave these readers to \fBpcscd\fR, as root:
+.PP
+.nf
+printf 'blacklist pn533_usb\\nblacklist pn533\\nblacklist nfc\\n' \\
+    > /etc/modprobe.d/nfc\-pcsc.conf
+modprobe \-r pn533_usb pn533 nfc
+.fi
+.SH "PRIVACY"
+The UID and the contents of a tag can identify its holder. The daemon
+keeps the tags of the session in memory only, at most 64 of them: it
+writes nothing to disk, and its messages name the readers that come and
+go, never a tag. Stopping it forgets everything; a client may ask it to
+forget the tags that left their reader. Only who may open the socket can
+read the tags.
+.SH "SIGNALS"
+.TP
+.BR SIGINT ", " SIGTERM
+Stop: the tags are forgotten and the socket removed.
+.SH "EXIT STATUS"
+.TP
+.B 0
+The daemon was stopped by a signal, or printed its usage or its version.
+.TP
+.B 1
+The daemon cannot listen on its socket.
+.TP
+.B 2
+Invalid command line; the usage is printed on the standard error.
+.SH "ENVIRONMENT"
+.TP
+.B NFC_GPD_SOCKET
+The socket to listen on when \fB\-\-socket\fR is not given.
+.SH "FILES"
+.TP
+.B /run/nfc\-gpd/nfc\-daemon.sock
+The socket, when neither \fB\-\-socket\fR nor \fBNFC_GPD_SOCKET\fR names
+another.
+.SH "SEE ALSO"
+.BR nfc (1),
+.BR pcscd (8)
+.SH "BUGS"
+Report bugs at
+.UR https://github.com/goabonga/nfc-gpd/issues
+.UE .
+.SH "AUTHOR"
+Chris <goabonga@pm.me>
