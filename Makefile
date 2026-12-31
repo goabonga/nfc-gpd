@@ -54,13 +54,14 @@ $(BUILD):
 # Unit tests, built with the address and undefined behaviour sanitizers.
 # Non-PIE keeps the executable outside the ASan shadow range on hardened kernels.
 # Disable them with `make test SANITIZE=` where the platform rejects them.
-test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/test_ndef $(BUILD)/test_tag $(BUILD)/nfc ## Run the unit, interface and install tests.
+test: $(BUILD)/test_cli $(BUILD)/test_config $(BUILD)/test_help $(BUILD)/test_wire $(BUILD)/test_ndef $(BUILD)/test_tag $(BUILD)/test_tagread $(BUILD)/nfc ## Run the unit, interface and install tests.
 	$(BUILD)/test_cli
 	$(BUILD)/test_config
 	$(BUILD)/test_help
 	$(BUILD)/test_wire
 	$(BUILD)/test_ndef
 	$(BUILD)/test_tag
+	$(BUILD)/test_tagread
 	$(BUILD)/nfc --dump-config | cmp - examples/config.toml
 	$(PYTHON) tests/test_ui.py $(BUILD)/nfc
 	sh tests/test-install.sh
@@ -89,6 +90,9 @@ $(BUILD)/test_ndef: tests/test_ndef.c src/ndef.c $(TEST_HEADERS) | $(BUILD)
 
 $(BUILD)/test_tag: tests/test_tag.c src/tag.c $(TEST_HEADERS) | $(BUILD)
 	$(TEST_CC) -o $@ tests/test_tag.c src/tag.c
+
+$(BUILD)/test_tagread: tests/test_tagread.c src/tagread.c src/tag.c $(TEST_HEADERS) | $(BUILD)
+	$(TEST_CC) -o $@ tests/test_tagread.c src/tagread.c src/tag.c
 
 format: ## Format the sources with clang-format.
 	clang-format -i $(SOURCES)
