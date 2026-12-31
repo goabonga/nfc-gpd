@@ -2,7 +2,11 @@
 # Copyright (c) 2026 Chris <goabonga@pm.me>
 
 CC      ?= cc
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L
+PKG_CONFIG ?= pkg-config
+CTUI_CFLAGS = $(shell $(PKG_CONFIG) --cflags "ctui >= 0.2.0")
+CTUI_LIBS = $(shell $(PKG_CONFIG) --libs "ctui >= 0.2.0")
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS)
+LDLIBS  += $(CTUI_LIBS)
 CFLAGS  ?= -O2
 # Pass WERROR= to build with warnings only (what a package build does).
 WERROR  ?= -Werror
@@ -13,7 +17,7 @@ SOURCES := $(wildcard src/*.c include/*.h tests/*.c)
 HEADERS := $(wildcard include/*.h)
 BUILD   := build
 
-LIB_OBJ := $(BUILD)/cli.o
+LIB_OBJ := $(BUILD)/cli.o $(BUILD)/ui.o
 
 .PHONY: all help test format format-check lint clean install uninstall
 
@@ -66,10 +70,11 @@ help: ## Show the targets and the build options.
 	@printf '  %-16s %s\n' \
 		'CC' 'C compiler (default: cc).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
-		'CPPFLAGS' 'Preprocessor flags.' \
+		'CPPFLAGS' 'Preprocessor flags; the ctui flags are added.' \
 		'LDFLAGS' 'Linker flags.' \
-		'LDLIBS' 'Libraries.' \
+		'LDLIBS' 'Libraries; the ctui libraries are added.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
+		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
 		'DESTDIR' 'Installation staging directory.' \
 		'SANITIZE' 'Test sanitizers (default: address,undefined; empty disables them).'

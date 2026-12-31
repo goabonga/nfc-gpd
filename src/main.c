@@ -7,5 +7,7 @@
 
 int main(int argc, char **argv)
 {
-	return nfc_gpd_cli(argc, argv, stdout, stderr);
+	int status = nfc_gpd_cli(argc, argv, stdout, stderr);
+
+	return status < 0 ? nfc_gpd_run() : status;
 }
