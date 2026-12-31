@@ -12,6 +12,11 @@ JSON_CFLAGS = $(shell $(PKG_CONFIG) --cflags json-c)
 JSON_LIBS = $(shell $(PKG_CONFIG) --libs json-c)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L $(CTUI_CFLAGS) $(JSON_CFLAGS)
 LDLIBS  += $(CTUI_LIBS) $(JSON_LIBS)
+# libpcsclite reaches the readers through pcscd, in nfc-daemon alone. Its
+# headers are system headers, which clang-tidy must not judge.
+PCSC_CFLAGS = $(patsubst -I%,-isystem%,$(shell $(PKG_CONFIG) --cflags libpcsclite))
+PCSC_LIBS = $(shell $(PKG_CONFIG) --libs libpcsclite)
+CPPFLAGS += $(PCSC_CFLAGS)
 # The C++ runtime of the toml11 bridge, for the programs linked by $(CC).
 CXXLIBS ?= -lstdc++
 CFLAGS  ?= -O2
