@@ -65,6 +65,10 @@ rest of the tag. The bytes can only be looked at.
 
 `Enter` or `Esc` goes back to the tags.
 
+`Delete` asks the daemon to forget the tags that left their reader: they
+disappear for every program that asks the daemon, and nothing can bring them
+back. A tag still on its reader stays.
+
 When the daemon does not answer, nfc says why and what to do: start the
 service, or join the group `nfc-gpd`. When the daemon stops, nfc keeps
 showing what it last said. It also says when there is no reader, and when
@@ -183,12 +187,14 @@ why the daemon cannot look for them.
 | `Enter` | show all of the selected tag, or go back to the tags |
 | `m` | show the memory of the tag, or the rest of it |
 | `Esc` | go back to the tags |
+| `Delete` | forget the tags that left their reader |
 | `Up`, `Down`, `k`, `j` | select a tag, scroll the tag shown or move through its memory |
 | `Left`, `Right` | move through the memory |
 | `PageUp`, `PageDown`, `Home`, `End` | move faster |
 
-The keys of the actions `help`, `quit`, `detail` and `memory` can be changed
-in the [configuration](#configuration); `Esc` and the keys that move cannot.
+The keys of the actions `help`, `quit`, `detail`, `memory` and `forget` can
+be changed in the [configuration](#configuration); `Esc` and the keys that
+move cannot.
 
 A click selects a tag or goes to a byte of the memory, and the wheel scrolls
 what is shown.
@@ -205,8 +211,8 @@ nfc --dump-config > ~/.config/nfc-gpd/config.toml   # start from the defaults
 nfc --check-config                                  # validate the file
 ```
 
-`[keybindings]` binds each action (`help`, `quit`, `detail`, `memory`)
-to a shortcut or to a list
+`[keybindings]` binds each action (`help`, `quit`, `detail`, `memory`,
+`forget`) to a shortcut or to a list
 of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
 to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
 `Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an
