@@ -505,6 +505,51 @@ class UiTests(unittest.TestCase):
         self.shown(master, b"Memory of")
         self.quit(pid, master)
 
+    def test_delete_forgets_the_tags_that_left(self):
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.show(READER + f"tag {CLASSIC} DEADBEEF\n")
+        self.shown(master, b"2 tags")
+        self.press(master, b"\x1b[3~")
+        # The tag on the reader stays.
+        data = self.shown(master, b"1 tag")
+        self.assertIn(b"DE:AD:BE:EF", data)
+        self.assertNotIn(b"04:A1:B2:C3:D4:E5:F6", data)
+        self.assertNotIn(b"left", data)
+        self.show(READER)
+        self.shown(master, b"left")
+        self.press(master, b"\x1b[3~")
+        self.shown(master, b"No tag yet.")
+        self.quit(pid, master)
+
+    def test_forgetting_the_tag_shown_goes_back_to_the_tags(self):
+        self.configure('[keybindings]\nforget = "f"\n')
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.show(READER)
+        self.shown(master, b"left")
+        self.press(master, b"\r")
+        self.shown(master, b"Answer to reset")
+        self.press(master, b"\x1b[3~")
+        self.assertNotIn(b"No tag yet.", self.drain(master, 0.4))
+        self.press(master, b"f")
+        data = self.shown(master, b"No tag yet.")
+        self.assertNotIn(b"Answer to reset", data)
+        self.quit(pid, master)
+
+    def test_forgetting_without_a_daemon_says_that_it_does_not_answer(self):
+        process = self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        process.terminate()
+        process.wait()
+        self.press(master, b"\x1b[3~")
+        data = self.shown(master, b"nfc-daemon: ")
+        self.assertIn(b"04:A1:B2:C3:D4:E5:F6", data)
+        self.quit(pid, master)
+
 
 if __name__ == "__main__":
     unittest.main()
