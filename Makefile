@@ -38,15 +38,22 @@ LIB_OBJ := $(BUILD)/cli.o $(BUILD)/config.o $(BUILD)/help.o $(BUILD)/ui.o \
 CORE_OBJ := $(BUILD)/wire.o $(BUILD)/ndef.o $(BUILD)/tag.o $(BUILD)/snapshot.o \
 	$(BUILD)/socket.o $(BUILD)/client.o
 LIB_OBJ += $(CORE_OBJ)
+# The modules of nfc-daemon alone.
+DAEMON_OBJ := $(BUILD)/tagread.o $(BUILD)/session.o $(BUILD)/pcsc.o \
+	$(BUILD)/feed.o $(BUILD)/server.o $(BUILD)/daemon.o
 # What the unit tests link besides their own sources.
 TEST_DEPS := src/config.c $(BUILD)/toml_bridge.o
 
 .PHONY: all help test format format-check lint clean install uninstall
 
-all: $(BUILD)/nfc ## Build nfc (default target).
+all: $(BUILD)/nfc $(BUILD)/nfc-daemon ## Build nfc and nfc-daemon (default target).
 
 $(BUILD)/nfc: $(BUILD)/main.o $(LIB_OBJ)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+# The daemon links neither ctui nor the C++ bridge.
+$(BUILD)/nfc-daemon: $(BUILD)/daemon_main.o $(DAEMON_OBJ) $(CORE_OBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(PCSC_LIBS) -lm
 
 $(BUILD)/toml_bridge.o: src/toml_bridge.cpp include/toml_bridge.h | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
@@ -154,9 +161,9 @@ help: ## Show the targets and the build options.
 		'CXX' 'C++ compiler of the toml11 bridge (g++, or clang++ with CC=clang).' \
 		'CFLAGS' 'C compiler flags (default: -O2 plus the required C11 flags).' \
 		'CXXFLAGS' 'C++ compiler flags (default: -O2 plus the required C++11 flags).' \
-		'CPPFLAGS' 'Preprocessor flags; the ctui and json-c flags are added.' \
+		'CPPFLAGS' 'Preprocessor flags; the flags of the libraries are added.' \
 		'LDFLAGS' 'Linker flags.' \
-		'LDLIBS' 'Libraries; the ctui and json-c libraries are added.' \
+		'LDLIBS' 'Libraries of nfc; the ctui and json-c libraries are added.' \
 		'WERROR' 'Flag turning warnings into errors (default: -Werror; empty keeps them warnings).' \
 		'PKG_CONFIG' 'pkg-config executable (default: pkg-config).' \
 		'PREFIX' 'Installation prefix (default: /usr/local).' \
