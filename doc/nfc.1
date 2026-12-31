@@ -3,7 +3,7 @@
 .\" Copyright (c) 2026 Chris <goabonga@pm.me>
 .TH NFC 1 "2026-12-31" "nfc-gpd" "User Commands"
 .SH "NAME"
-nfc \- a terminal application for NFC (near-field communication)
+nfc \- show the NFC readers and the tags read by nfc\-daemon
 .SH "SYNOPSIS"
 .B nfc
 .RB [ \-\-ascii ]
@@ -17,13 +17,29 @@ nfc \- a terminal application for NFC (near-field communication)
 .br
 .B nfc \-\-check\-config
 .SH "DESCRIPTION"
-A terminal application for NFC (near-field communication).
-It has no feature beyond what this page describes yet: it does not talk
-to an NFC reader or tag.
+nfc shows the NFC readers and the tags that
+.BR nfc\-daemon (8)
+reads. It never talks to a reader itself: it asks the daemon, twice a
+second, on the socket \fB$NFC_GPD_SOCKET\fR, or
+\fB/run/nfc\-gpd/nfc\-daemon.sock\fR when the variable is not set.
 Without one of the last four options, it opens its interface; it needs
 an interactive terminal.
+.PP
+It shows the readers, and for each whether it is empty, holds a tag or
+cannot be used; and the tags seen since the daemon started, the latest
+first: when each came, whether it is still on its reader, its type, its
+UID, what its NDEF message says and the reader it was put on.
+A tag that comes is selected as long as the latest one was; the selection
+otherwise stays on its tag.
+.PP
+When the daemon does not answer, nfc says why and what to do: start the
+service, or join the group \fBnfc\-gpd\fR. When the daemon stops, nfc
+keeps showing what it last said. It also says when there is no reader,
+and when the daemon cannot reach
+.BR pcscd (8).
 .SH "KEYS"
-The default keys; the configuration can change them.
+The default keys; the configuration can change the first three, not
+those that move the selection.
 .TP
 .BR F1 ", " ?
 Show the keyboard shortcuts.
@@ -33,6 +49,14 @@ Close the keyboard shortcuts.
 .TP
 .BR q ", " Ctrl+Q
 Quit.
+.TP
+.BR Up ", " Down ", " k ", " j
+Select a tag.
+.TP
+.BR PageUp ", " PageDown ", " Home ", " End
+Move the selection faster.
+.PP
+A click selects a tag, and the wheel scrolls the tags.
 .SH "OPTIONS"
 .TP
 .B \-\-ascii
@@ -98,6 +122,10 @@ Invalid command line; the usage is printed on the standard error.
 .B CTUI_ASCII
 When set, the same as \fB\-\-ascii\fR.
 .TP
+.B NFC_GPD_SOCKET
+The socket of the daemon; \fB/run/nfc\-gpd/nfc\-daemon.sock\fR when
+unset.
+.TP
 .B NO_COLOR
 When set, the same as \fB\-\-no\-color\fR.
 .TP
@@ -108,6 +136,8 @@ The folder of \fBnfc-gpd/config.toml\fR; \fB~/.config\fR when unset.
 .B ~/.config/nfc-gpd/config.toml
 The configuration; \fBexamples/config.toml\fR in the sources lists every
 setting with its default value.
+.SH "SEE ALSO"
+.BR nfc\-daemon (8)
 .SH "BUGS"
 Report bugs at
 .UR https://github.com/goabonga/nfc-gpd/issues
