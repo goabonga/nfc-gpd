@@ -7,6 +7,7 @@
 import fcntl
 import os
 import pty
+import re
 import select
 import struct
 import subprocess
@@ -120,6 +121,26 @@ class UiTests(unittest.TestCase):
         self.assertNotIn("\U000f0396".encode(), data)
         os.write(master, b"q")
         self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def test_ascii_draws_the_ascii_tag_in_a_utf8_locale(self):
+        pid, master = self.spawn(args=["--ascii"])
+        data = self.read_until(master, b"nfc-gpd")
+        self.assertIn(b" [n] ", data)
+        self.assertNotIn("\U000f0396".encode(), data)
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+
+    def colours(self, **spawn):
+        pid, master = self.spawn(**spawn)
+        data = self.read_until(master, b"nfc-gpd")
+        os.write(master, b"q")
+        self.assertEqual(self.wait_exit(pid, master), 0)
+        return re.findall(rb"\x1b\[(?:[0-9;]*;)?[34](?:8;5;[0-9]+|[0-7])(?:;[0-9;]*)?m", data)
+
+    def test_no_color_and_the_variable_draw_without_colours(self):
+        self.assertTrue(self.colours())
+        self.assertFalse(self.colours(args=["--no-color"]))
+        self.assertFalse(self.colours(env={"NO_COLOR": "1"}))
 
     def test_requires_a_terminal(self):
         result = subprocess.run([BINARY], stdin=subprocess.DEVNULL, capture_output=True)
