@@ -149,14 +149,21 @@ lint: ## Analyse the sources with clang-tidy.
 	clang-tidy --quiet $(filter %.c,$(SOURCES)) -- -std=c11 -Iinclude $(CPPFLAGS)
 	clang-tidy --quiet $(filter %.cpp,$(SOURCES)) -- -std=c++11 -Iinclude $(CPPFLAGS)
 
-install: all ## Install the programs and their manual pages under PREFIX, honouring DESTDIR.
+install: all ## Install the programs, the service and the manual pages under PREFIX, honouring DESTDIR.
 	install -Dm755 $(BUILD)/nfc $(DESTDIR)$(PREFIX)/bin/nfc
 	install -Dm755 $(BUILD)/nfc-daemon $(DESTDIR)$(PREFIX)/bin/nfc-daemon
+	sed -e 's|@BINDIR@|$(PREFIX)/bin|' systemd/nfc-daemon.service.in > $(BUILD)/nfc-daemon.service
+	install -Dm644 $(BUILD)/nfc-daemon.service $(DESTDIR)$(PREFIX)/lib/systemd/system/nfc-daemon.service
+	install -Dm644 sysusers/nfc-gpd.conf $(DESTDIR)$(PREFIX)/lib/sysusers.d/nfc-gpd.conf
+	install -Dm644 polkit/nfc-gpd.rules $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d/nfc-gpd.rules
 	install -Dm644 doc/nfc.1 $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
 	install -Dm644 doc/nfc-daemon.8 $(DESTDIR)$(PREFIX)/share/man/man8/nfc-daemon.8
 
 uninstall: ## Remove the files installed under PREFIX.
 	rm -f $(DESTDIR)$(PREFIX)/bin/nfc $(DESTDIR)$(PREFIX)/bin/nfc-daemon
+	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/system/nfc-daemon.service
+	rm -f $(DESTDIR)$(PREFIX)/lib/sysusers.d/nfc-gpd.conf
+	rm -f $(DESTDIR)$(PREFIX)/share/polkit-1/rules.d/nfc-gpd.rules
 	rm -f $(DESTDIR)$(PREFIX)/share/man/man1/nfc.1
 	rm -f $(DESTDIR)$(PREFIX)/share/man/man8/nfc-daemon.8
 
