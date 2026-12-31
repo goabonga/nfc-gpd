@@ -6,6 +6,8 @@
 nfc \- a terminal application for NFC (near-field communication)
 .SH "SYNOPSIS"
 .B nfc
+.RB [ \-\-ascii ]
+.RB [ \-\-no\-color ]
 .br
 .B nfc \-\-help
 .br
@@ -18,8 +20,8 @@ nfc \- a terminal application for NFC (near-field communication)
 A terminal application for NFC (near-field communication).
 It has no feature beyond what this page describes yet: it does not talk
 to an NFC reader or tag.
-Without an option, it opens its interface; it needs an interactive
-terminal.
+Without one of the last four options, it opens its interface; it needs
+an interactive terminal.
 .SH "KEYS"
 The default keys; the configuration can change them.
 .TP
@@ -32,6 +34,13 @@ Close the keyboard shortcuts.
 .BR q ", " Ctrl+Q
 Quit.
 .SH "OPTIONS"
+.TP
+.B \-\-ascii
+Keep the interface to ASCII characters, for a font without the other
+ones.
+.TP
+.B \-\-no\-color
+Run the interface without colours, as \fBNO_COLOR\fR does.
 .TP
 .BR \-h ", " \-\-help
 Print the usage and exit.
@@ -85,6 +94,12 @@ configuration is invalid.
 .B 2
 Invalid command line; the usage is printed on the standard error.
 .SH "ENVIRONMENT"
+.TP
+.B CTUI_ASCII
+When set, the same as \fB\-\-ascii\fR.
+.TP
+.B NO_COLOR
+When set, the same as \fB\-\-no\-color\fR.
 .TP
 .B XDG_CONFIG_HOME
 The folder of \fBnfc-gpd/config.toml\fR; \fB~/.config\fR when unset.
