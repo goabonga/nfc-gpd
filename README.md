@@ -21,23 +21,29 @@ is the terminal interface that shows them.
 ## Usage
 
 ```bash
-nfc [--ascii] [--no-color]
+nfc [--ascii] [--no-color] [--socket PATH]
+nfc [--socket PATH] --once
 nfc --help
 nfc --version
 nfc --dump-config
 nfc --check-config
 ```
 
-Without one of the last four options, nfc opens its interface; it needs an
-interactive terminal. `--ascii` keeps the interface to ASCII characters, for
+Without `--once` or one of the last four options, nfc opens its interface; it
+needs an interactive terminal. `--ascii` keeps the interface to ASCII characters, for
 a font without the other ones; `--no-color` runs it without colours, as the
 `NO_COLOR` environment variable does.
 `--dump-config` and `--check-config` are described under
 [Configuration](#configuration).
 
 nfc asks [the daemon](#the-daemon) for what it shows, twice a second, on the
-socket `$NFC_GPD_SOCKET`, or `/run/nfc-gpd/nfc-daemon.sock` when the variable
-is not set. It shows:
+socket given by `--socket PATH`, else on `$NFC_GPD_SOCKET`, or on
+`/run/nfc-gpd/nfc-daemon.sock` when the variable is not set.
+
+`--once` prints the readers and the tags on the standard output, a line each,
+and exits; it needs no terminal.
+
+The interface shows:
 
 - the readers, and for each whether it is empty, holds a tag or cannot be
   used;
@@ -79,7 +85,7 @@ the daemon cannot reach `pcscd`.
 | Status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | the terminal is not interactive or cannot be initialised, or the configuration is invalid |
+| `1` | the terminal is not interactive or cannot be initialised, the configuration is invalid, or the daemon does not answer `--once` |
 | `2` | invalid command line; the usage is printed on the standard error |
 
 ## The daemon
