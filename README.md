@@ -113,6 +113,34 @@ The socket is removed when the daemon stops on `SIGINT` or `SIGTERM`. The
 daemon exits with 0 when stopped, 1 when it cannot listen on its socket and 2
 for a bad command line.
 
+### The service
+
+`make install` also installs `nfc-daemon.service`, the system user `nfc-gpd`
+it runs as, without any privilege, and a polkit rule. `pcscd` only lets the
+users of an active local session use the readers; the rule,
+`$(PREFIX)/share/polkit-1/rules.d/nfc-gpd.rules`, lets the user `nfc-gpd`
+too, and nobody else. Create the user, then start the daemon now and at
+every boot:
+
+```bash
+sudo systemd-sysusers
+sudo systemctl enable --now nfc-daemon.service
+```
+
+The service asks for `pcscd.socket`, which starts `pcscd` when the daemon
+first looks for readers: enabling the service is what makes `pcscd` run.
+
+The socket, `/run/nfc-gpd/nfc-daemon.sock`, belongs to the group `nfc-gpd`:
+its members can read every tag put on a reader. Add the users who run `nfc`
+to it, then log in again.
+
+```bash
+sudo usermod -aG nfc-gpd "$USER"
+```
+
+`journalctl -u nfc-daemon.service` shows the readers that come and go and
+why the daemon cannot look for them.
+
 ## Keys
 
 | Default keys | Action |
@@ -158,9 +186,13 @@ make
 ./build/nfc-daemon --version
 ```
 
-`make install` installs the binary under `$(PREFIX)/bin` (default
-`/usr/local`) and the manual page under `$(PREFIX)/share/man/man1`, honouring
-`DESTDIR`; `man ./doc/nfc.1` reads it from the sources.
+`make install` installs the two programs under `$(PREFIX)/bin` (default
+`/usr/local`), the manual pages under `$(PREFIX)/share/man`, and
+[the service](#the-service) of the daemon: its unit under
+`$(PREFIX)/lib/systemd/system`, its user under `$(PREFIX)/lib/sysusers.d` and
+its polkit rule under `$(PREFIX)/share/polkit-1/rules.d`, honouring
+`DESTDIR`; `man ./doc/nfc.1` and `man ./doc/nfc-daemon.8` read the pages
+from the sources.
 `make uninstall` removes the files `make install` put there.
 
 `make help` lists the targets and the build options.
@@ -177,7 +209,7 @@ The interface tests drive the program in a pseudo-terminal.
 The daemon is tested without a reader: a stand-in for libpcsclite and a file
 describing readers and tags take the place of the PC/SC service, which the
 tests never reach.
-`make test` also stages `make install` and checks the manual page.
+`make test` also stages `make install` and checks what it ships.
 
 ## Code quality
 
