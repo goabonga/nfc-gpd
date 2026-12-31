@@ -7,9 +7,9 @@ an NFC reader or tag.
 
 ## Requirements
 
-- a C11 compiler (gcc or clang);
-- [ctui](https://github.com/goabonga/ctui) >= 0.2.0 and ncursesw, found with
-  `pkg-config`;
+- a C11 compiler (gcc or clang) and a C++11 compiler (g++ or clang++);
+- [ctui](https://github.com/goabonga/ctui) >= 0.2.0, ncursesw, json-c and
+  toml11, found with `pkg-config`;
 - Python 3 for the interface tests.
 
 ## Usage
@@ -18,25 +18,58 @@ an NFC reader or tag.
 nfc
 nfc --help
 nfc --version
+nfc --dump-config
+nfc --check-config
 ```
 
 Without an option, nfc opens its interface; it needs an interactive terminal.
+`--dump-config` and `--check-config` are described under
+[Configuration](#configuration).
 
 ## Exit status
 
 | Status | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | the terminal is not interactive or cannot be initialised |
+| `1` | the terminal is not interactive or cannot be initialised, or the configuration is invalid |
 | `2` | invalid command line; the usage is printed on the standard error |
 
 ## Keys
 
-| Keys | Action |
+| Default keys | Action |
 | --- | --- |
 | `F1`, `?` | show the keyboard shortcuts |
 | `Esc` | close the keyboard shortcuts |
 | `q`, `Ctrl+Q` | quit |
+
+The keys can be changed in the [configuration](#configuration).
+
+## Configuration
+
+nfc reads `$XDG_CONFIG_HOME/nfc-gpd/config.toml` (by default
+`~/.config/nfc-gpd/config.toml`) when it exists. Values left out keep their
+defaults; an invalid file stops nfc with a message.
+
+```bash
+mkdir -p ~/.config/nfc-gpd
+nfc --dump-config > ~/.config/nfc-gpd/config.toml   # start from the defaults
+nfc --check-config                                  # validate the file
+```
+
+`[keybindings]` binds each action (`help`, `quit`) to a shortcut or to a list
+of up to four: a printable character (`q`, `?`), `Ctrl+A` to `Ctrl+Z`, `F1`
+to `F24`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`,
+`Enter`, `Tab`, `Space`, `Backspace` or `Delete`. An empty list disables an
+action, except `quit`; a key cannot be bound to two actions.
+
+`[theme]` sets the colours (`foreground`, `background`, `bar`, `dark`, `soft`,
+`inactive`, `text`, `green`, `red`, `yellow`, `info`, `green_bright`,
+`yellow_bright`, `red_bright`, `accent`, `cyan`, `black`), each as an
+xterm-256 index (`-1` is the terminal default), a colour name (`red`,
+`bright_blue`, `default`) or `#RRGGBB`.
+
+[examples/config.toml](examples/config.toml) lists every setting with its
+default value.
 
 ## Build
 
