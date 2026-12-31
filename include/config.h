@@ -14,6 +14,7 @@
 typedef enum nfc_gpd_action {
 	NFC_GPD_ACT_HELP,
 	NFC_GPD_ACT_QUIT,
+	NFC_GPD_ACT_DETAIL,
 	NFC_GPD_ACT_COUNT
 } nfc_gpd_action;
 
