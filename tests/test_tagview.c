@@ -221,6 +221,101 @@ static void test_scrolling(void)
 	CHECK(!view.open && view.scroll == 0);
 }
 
+static void test_memory(void)
+{
+	struct nfc_gpd_tagview view = {0};
+	struct nfc_gpd_snapshot snapshot = {0};
+	struct nfc_gpd_tag other;
+	uint8_t bytes[64], more[80];
+
+	for (size_t i = 0; i < sizeof(more); i++)
+		more[i] = (uint8_t)(i + 1);
+	memcpy(bytes, more, sizeof(bytes));
+	reset();
+	/* Nothing is toggled on a view that is closed. */
+	nfc_gpd_tagview_toggle_memory(&view);
+	CHECK(!view.memory);
+	tag.memory = bytes;
+	tag.memory_size = sizeof(bytes);
+	CHECK(nfc_gpd_tagview_open(&view, &tag));
+	CHECK(!view.memory);
+	nfc_gpd_tagview_toggle_memory(&view);
+	CHECK(view.memory);
+	/* The bytes shown are those of the copy of the tag. */
+	CHECK(view.hex.size == sizeof(bytes));
+	CHECK(view.hex.data == view.tag.memory && view.hex.data != bytes);
+	CHECK(ctui_hexview_byte(&view.hex, 3) == 4);
+	/* The keys move through the bytes, a row of 16 at a time. */
+	CHECK(nfc_gpd_tagview_key(&view, KEY_RIGHT, 80, 10));
+	CHECK(view.hex.cursor == 1);
+	CHECK(nfc_gpd_tagview_key(&view, KEY_DOWN, 80, 10));
+	CHECK(nfc_gpd_tagview_key(&view, 'j', 80, 10));
+	CHECK(view.hex.cursor == 33);
+	CHECK(nfc_gpd_tagview_key(&view, 'k', 80, 10));
+	CHECK(nfc_gpd_tagview_key(&view, KEY_LEFT, 80, 10));
+	CHECK(view.hex.cursor == 16);
+	CHECK(nfc_gpd_tagview_key(&view, KEY_END, 80, 10));
+	CHECK(view.hex.cursor == 31);
+	CHECK(nfc_gpd_tagview_key(&view, KEY_NPAGE, 80, 4));
+	CHECK(view.hex.cursor == 63);
+	CHECK(nfc_gpd_tagview_key(&view, KEY_PPAGE, 80, 4));
+	CHECK(nfc_gpd_tagview_key(&view, KEY_HOME, 80, 10));
+	CHECK(view.hex.cursor == 16);
+	/* No key selects or changes a byte. */
+	CHECK(!nfc_gpd_tagview_key(&view, KEY_SRIGHT, 80, 10));
+	CHECK(!nfc_gpd_tagview_key(&view, 'a', 80, 10));
+	CHECK(!view.hex.selecting && !ctui_hexview_modified(&view.hex));
+	/* A press on a byte goes to it, under the two rows of the top. */
+	nfc_gpd_tagview_press(&view, 80, 0, 12);
+	CHECK(view.hex.cursor == 16);
+	nfc_gpd_tagview_press(&view, 80, 2 + 2, 10);
+	CHECK(view.hex.cursor == 32);
+	CHECK(!view.hex.dragging);
+	/* The wheel scrolls the rows without leaving the bytes. */
+	nfc_gpd_tagview_wheel(&view, 80, 2 + 2, 1);
+	CHECK(view.hex.top == 1);
+	nfc_gpd_tagview_wheel(&view, 80, 2 + 2, 50);
+	CHECK(view.hex.top == 2);
+	nfc_gpd_tagview_wheel(&view, 80, 2 + 2, -50);
+	CHECK(view.hex.top == 0);
+	/* A snapshot that read more of the tag keeps the place. */
+	CHECK(nfc_gpd_tagview_key(&view, KEY_END, 80, 10));
+	size_t cursor = view.hex.cursor;
+	other = tag;
+	other.memory = more;
+	other.memory_size = sizeof(more);
+	snapshot.tags = &other;
+	snapshot.tag_count = 1;
+	nfc_gpd_tagview_sync(&view, &snapshot);
+	CHECK(view.memory && view.hex.size == sizeof(more));
+	CHECK(view.hex.data == view.tag.memory);
+	CHECK(view.hex.cursor == cursor);
+	CHECK(ctui_hexview_byte(&view.hex, 79) == 80);
+	/* One that read less goes back to its first byte. */
+	other.memory_size = 4;
+	nfc_gpd_tagview_sync(&view, &snapshot);
+	CHECK(view.hex.size == 4 && view.hex.cursor == 0);
+	/* A press does nothing outside the memory; toggling shows the
+	 * rest again, and closing forgets the memory. */
+	nfc_gpd_tagview_toggle_memory(&view);
+	CHECK(!view.memory);
+	nfc_gpd_tagview_press(&view, 80, 2, 13);
+	CHECK(view.hex.cursor == 0);
+	nfc_gpd_tagview_toggle_memory(&view);
+	nfc_gpd_tagview_close(&view);
+	CHECK(!view.memory);
+	/* A tag without memory has no byte to move through. */
+	tag.memory = NULL;
+	tag.memory_size = 0;
+	CHECK(nfc_gpd_tagview_open(&view, &tag));
+	nfc_gpd_tagview_toggle_memory(&view);
+	CHECK(nfc_gpd_tagview_key(&view, KEY_DOWN, 80, 10));
+	nfc_gpd_tagview_wheel(&view, 80, 10, 3);
+	nfc_gpd_tagview_press(&view, 80, 3, 12);
+	CHECK(view.hex.cursor == 0 && view.hex.top == 0);
+	nfc_gpd_tagview_close(&view);
+}
+
 int main(void)
 {
 	setenv("TZ", "UTC", 1);
@@ -229,6 +324,7 @@ int main(void)
 	test_message_lines();
 	test_open_and_sync();
 	test_scrolling();
+	test_memory();
 	ctui_panel_free(&panel);
 	if (failures)
 		return 1;

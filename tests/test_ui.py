@@ -457,6 +457,54 @@ class UiTests(unittest.TestCase):
         self.shown(master, b"Answer to reset")
         self.quit(pid, master)
 
+    def test_m_shows_the_memory_of_the_selected_tag(self):
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.press(master, b"m")
+        data = self.shown(master, b"Memory of MIFARE Ultralight or NTAG 04:A1:B2:C3:D4:E5:F6: 64 bytes")
+        self.assertIn(b"at byte 0", data)
+        self.assertIn(b"a1 b2 9f c3 d4 e5 f6  44 48", data)
+        self.assertIn(b"03 0c d1 01 08 54 02 65  6e 48 65 6c 6c 6f fe", data)
+        self.assertIn(b"enHello", data)
+        self.assertIn(b"tag 1: memory", data)
+        self.assertNotIn(b"Seen", data)
+        # A row down and two bytes to the right.
+        self.press(master, b"\x1bOB\x1bOC\x1bOC")
+        self.shown(master, b"at byte 18")
+        # m goes to the rest of the tag and back, at the same byte.
+        self.press(master, b"m")
+        data = self.shown(master, b"Answer to reset")
+        self.assertNotIn(b"Memory of", data)
+        self.press(master, b"m")
+        self.shown(master, b"at byte 18")
+        # Enter goes back to the tags.
+        self.press(master, b"\r")
+        self.shown(master, b"Seen")
+        self.quit(pid, master)
+
+    def test_m_says_when_nothing_was_read_from_the_memory(self):
+        self.daemon(READER + f"tag {CLASSIC} DEADBEEF\n")
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"DE:AD:BE:EF")
+        self.press(master, b"m")
+        self.shown(master, b"Nothing was read from the memory of MIFARE Classic 1K DE:AD:BE:EF")
+        self.press(master, b"\x1b")
+        time.sleep(0.2)  # past the escape delay
+        self.shown(master, b"Seen")
+        self.quit(pid, master)
+
+    def test_the_configuration_binds_the_memory(self):
+        self.configure('[keybindings]\nmemory = "x"\n')
+        self.daemon(TAG)
+        pid, master = self.spawn(columns=140)
+        self.read_until(master, b"04:A1:B2:C3:D4:E5:F6")
+        self.press(master, b"m")
+        self.assertNotIn(b"Memory of", self.drain(master, 0.4))
+        self.press(master, b"x")
+        self.shown(master, b"Memory of")
+        self.quit(pid, master)
+
 
 if __name__ == "__main__":
     unittest.main()
