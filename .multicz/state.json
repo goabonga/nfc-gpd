@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "git_head": "b33dcc0ab589393b626f596d7daba8b1b04c4e62",
-  "git_head_short": "b33dcc0",
-  "timestamp": "2027-01-01T18:57:19Z",
+  "git_head": "6b2821cec06b08a6b99788c18981cce8266d9362",
+  "git_head_short": "6b2821c",
+  "timestamp": "2027-01-02T16:45:29Z",
   "components": {
     "nfc-gpd": {
-      "version": "0.1.0",
-      "tag": "v0.1.0",
+      "version": "0.2.0",
+      "tag": "v0.2.0",
       "tag_sha": null
     }
   }
